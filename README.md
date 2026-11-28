@@ -34,3 +34,4 @@ Opinionated Github Actions and Workflows to make building, testing, and maintain
 | [Semver Compare](./semver-compare/README.md)           | A Github Action that semantically compares two versions                                   |
 | [Supported Version](./supported-version/README.md)     | A Github Action that computes the currently supported Github Actions Matrix for Magento 2 |
 | [Setup Install](./setup-install/README.md)             | A Github Action that runs `bin/magento setup:install` from the supported-version services matrix |
+| [PHPUnit Report](./phpunit-report/README.md)           | A Github Action that summarizes PHPUnit TeamCity logs in the job summary                  |
