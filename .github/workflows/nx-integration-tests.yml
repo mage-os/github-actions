@@ -153,4 +153,23 @@ jobs:
         working-directory: ./main
         run: |
           export WARDEN="$(dirname $(pwd))/warden/bin/warden"
-          nx affected --target=test:integration --head=HEAD --base=remotes/origin/${{ inputs.pr_base }} --parallel=1
+          # Stream each module's PHPUnit output while it runs. Nx otherwise prints it only
+          # after the module finished, so a cancelled or timed-out job shows nothing.
+          nx affected --target=test:integration --head=HEAD --base=remotes/origin/${{ inputs.pr_base }} --parallel=1 --output-style=stream-without-prefixes
+
+      - name: Summarize Integration Test Results
+        if: always()
+        uses: mage-os/github-actions/phpunit-report@main
+        with:
+          path: main/phpunit-output/teamcity
+          title: Integration tests
+
+      - name: Upload Integration Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          # Artifact names must be unique per run and cannot contain the ":" of the service versions
+          name: integration-test-reports-${{ strategy.job-index }}
+          path: main/phpunit-output/
+          if-no-files-found: ignore
+          retention-days: 14
