@@ -127,6 +127,24 @@ jobs:
           cat ${AFFECTED_OUTPUT}
           echo "Affected Projects: $(jq .projects ${AFFECTED_OUTPUT})"
 
+      - name: Summarize Affected Modules
+        run: |
+          PROJECTS=$(jq -r '.projects | sort | map("`" + . + "`") | join(", ")' /tmp/affect.json)
+          {
+            echo "## Affected modules"
+            echo ""
+            if [ -n "${PROJECTS}" ]; then
+              echo "Integration tests run for ${PROJECTS}."
+            else
+              echo ":information_source: No module is affected by this change, so no integration tests ran."
+              echo ""
+              echo "This job tests the modules whose files changed in \`app/code\` or \`lib/internal\`, or whose tests and fixtures changed in \`dev/tests/integration/testsuite/Magento/<Module>\`. Changes elsewhere, for example to the test framework, are not tested here."
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+          if [ -z "${PROJECTS}" ]; then
+            echo "::notice title=No integration tests ran::No module is affected by this change. See the job summary."
+          fi
+
       - name: Setup Warden Environment
         uses: mage-os/github-actions/warden/setup-environment@main
         with:
