@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.1.0](https://github.com/mage-os/github-actions/compare/v2.0.0...v2.1.0) (2026-12-01)
+
+
+### Features
+
+* **supported-version:** add Mage-OS 4.1.0 (Magento 2.4.9) ([6859198](https://github.com/mage-os/github-actions/commit/685919851c4c2023c03b0161b0553b312431045d))
+
 ## [2.0.0](https://github.com/mage-os/github-actions/compare/v1.7.3...v2.0.0) (2026-12-01)
 
 
