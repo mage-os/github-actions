@@ -63,6 +63,14 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(0, suite["failed_tests"])
         self.assertTrue(suite["ended_early"])
 
+    def test_empty_log(self):
+        suite = report.parse(fixture("Empty"))
+
+        self.assertIsNone(suite["planned"])
+        self.assertEqual(0, suite["failed_tests"])
+        self.assertFalse(suite["ended_early"])
+        self.assertTrue(report.no_results(suite))
+
 
 class MarkdownTest(unittest.TestCase):
     def test_summary_lists_failures_before_the_suites(self):
@@ -82,13 +90,36 @@ class MarkdownTest(unittest.TestCase):
         self.assertIn("| Passing | 2 | 0 | 0 | :white_check_mark: passed |", summary)
 
     def test_passing_run(self):
-        empty = dict(report.parse(fixture("Passing")), name="Empty", planned=0)
+        no_tests = dict(report.parse(fixture("Passing")), name="NoTests", planned=0)
 
-        summary = report.markdown([report.parse(fixture("Passing")), empty], "Tests", "logs")
+        summary = report.markdown([report.parse(fixture("Passing")), no_tests], "Tests", "logs")
 
         self.assertIn(":white_check_mark: 2 suites passed: 2 tests, 0 skipped.", summary)
-        self.assertIn("| Empty | 0 | 0 | 0 | :heavy_minus_sign: no tests |", summary)
+        self.assertIn("| NoTests | 0 | 0 | 0 | :heavy_minus_sign: no tests |", summary)
         self.assertNotIn("<details", summary)
+
+    def test_empty_log_is_not_reported_as_passed(self):
+        suites = [report.parse(fixture(name)) for name in ("Empty", "Passing")]
+
+        summary = report.markdown(suites, "Tests", "logs")
+
+        self.assertIn(":grey_question: 1 of 2 suites passed: 2 tests, 0 skipped, 1 suite without results.", summary)
+        self.assertIn(
+            "| Empty | ? | 0 | 0 | :grey_question: no results (no test ran, or PHPUnit stopped before the first one),"
+            " see the job log |",
+            summary,
+        )
+        self.assertNotIn("<details", summary)
+
+    def test_suites_without_results_are_counted_next_to_failures(self):
+        suites = [report.parse(fixture(name)) for name in ("Aborted", "Empty", "Failing")]
+
+        summary = report.markdown(suites, "Tests", "logs")
+
+        self.assertIn(
+            ":x: 2 of 3 suites failed: 3 failed tests, 1 suite ended early, 1 suite without results.", summary
+        )
+        self.assertNotIn("<b>Empty</b>", summary)
 
     def test_many_suites_are_collapsed(self):
         failing = report.parse(fixture("Failing"))
@@ -115,11 +146,35 @@ class MarkdownTest(unittest.TestCase):
         self.assertNotIn("`T::test100`", summary)
         self.assertIn("| … | and 5 more |", summary)
         self.assertIn("x" * (report.MAX_MESSAGE_LENGTH - 1) + "…", summary)
+        self.assertIn("Not all failures are listed. The TeamCity logs have all of them.", summary)
+
+    def test_summary_stays_below_the_size_limit_of_github(self):
+        # 30 suites with 100 failures of about 430 bytes each: 1.3 MB in full, over GitHub's limit of 1 MiB
+        failures = [
+            {"test": "Magento\\Demo\\Model\\{}Test::test{}".format("Long" * 20, number), "message": "y" * 400,
+             "location": None}
+            for number in range(100)
+        ]
+        failing = report.parse(fixture("Failing"))
+        suites = [
+            dict(failing, name="Suite{}".format(number), failures=failures, failed_tests=100) for number in range(30)
+        ]
+
+        summary = report.markdown(suites, "Tests", "logs", "https://example.com/reports")
+
+        self.assertLess(len(summary.encode("utf-8")), 1024 * 1024)
+        self.assertIn("| … | and ", summary)
+        self.assertIn("<details><summary><b>Suite29</b>: 100 failed tests</summary>", summary)
+        self.assertIn("100 failures not listed: the summary reached its size limit.", summary)
+        self.assertIn(
+            "Not all failures are listed. The [test reports](https://example.com/reports) have all of them.", summary
+        )
+        self.assertIn("| Suite29 | 5 | 100 | 1 | :x: failed |", summary)
 
     def test_no_logs(self):
         summary = report.markdown([], "Tests", "phpunit-output/teamcity")
 
-        self.assertIn("No PHPUnit TeamCity logs in `phpunit-output/teamcity`", summary)
+        self.assertIn("No PHPUnit TeamCity logs found in `phpunit-output/teamcity`, see the job log.", summary)
 
 
 class AnnotationsTest(unittest.TestCase):
@@ -171,6 +226,18 @@ class MainTest(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertIn("## PHPUnit results", output.getvalue())
         self.assertNotIn("::error", output.getvalue())
+
+    def test_links_the_reports_for_the_failures_it_leaves_out(self):
+        output = io.StringIO()
+        environment = {key: value for key, value in os.environ.items() if key != "GITHUB_STEP_SUMMARY"}
+
+        with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(
+            report, "MAX_ROWS_PER_SUITE", 1
+        ), contextlib.redirect_stdout(output):
+            report.main(["report.py", self.directory, "Tests", "https://example.com/reports"])
+
+        self.assertIn("| … | and 2 more |", output.getvalue())
+        self.assertIn("The [test reports](https://example.com/reports) have all of them.", output.getvalue())
 
     def test_requires_a_directory(self):
         with contextlib.redirect_stderr(io.StringIO()):

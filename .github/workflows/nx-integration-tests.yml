@@ -157,14 +157,8 @@ jobs:
           # after the module finished, so a cancelled or timed-out job shows nothing.
           nx affected --target=test:integration --head=HEAD --base=remotes/origin/${{ inputs.pr_base }} --parallel=1 --output-style=stream-without-prefixes
 
-      - name: Summarize Integration Test Results
-        if: always()
-        uses: mage-os/github-actions/phpunit-report@main
-        with:
-          path: main/phpunit-output/teamcity
-          title: Integration tests
-
       - name: Upload Integration Test Reports
+        id: upload-reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -173,3 +167,12 @@ jobs:
           path: main/phpunit-output/
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Summarize Integration Test Results
+        if: always()
+        uses: mage-os/github-actions/phpunit-report@main
+        with:
+          path: main/phpunit-output/teamcity
+          title: Integration tests
+          # The summary links the reports when it leaves failures out
+          reports-url: ${{ steps.upload-reports.outputs.artifact-url }}

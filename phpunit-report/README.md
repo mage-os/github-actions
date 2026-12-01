@@ -10,10 +10,11 @@ The action only reports; it never fails the job. Run it with `if: always()` afte
 
 See the [action.yml](./action.yml)
 
-| Input | Description                                                                                       | Required | Default           |
-|-------|---------------------------------------------------------------------------------------------------|----------|-------------------|
-| path  | Directory with one TeamCity log per suite, named `<suite>.log`. The file name is the suite's name. | true     |                   |
-| title | Heading of the summary                                                                            | false    | 'PHPUnit results' |
+| Input       | Description                                                                                                                      | Required | Default           |
+|-------------|----------------------------------------------------------------------------------------------------------------------------------|----------|-------------------|
+| path        | Directory with one TeamCity log per suite, named `<suite>.log`. The file name is the suite's name.                               | true     |                   |
+| title       | Heading of the summary                                                                                                           | false    | 'PHPUnit results' |
+| reports-url | Link to the full test reports, such as the `artifact-url` output of `actions/upload-artifact`. Shown when failures are left out. | false    | ''                |
 
 ## Usage
 
@@ -21,12 +22,21 @@ See the [action.yml](./action.yml)
 - name: Run tests
   run: vendor/bin/phpunit --log-teamcity phpunit-output/teamcity/Unit.log
 
+- name: Upload test reports
+  id: reports
+  if: always()
+  uses: actions/upload-artifact@v4
+  with:
+    name: test-reports
+    path: phpunit-output/
+
 - name: Summarize test results
   if: always()
   uses: mage-os/github-actions/phpunit-report@main
   with:
     path: phpunit-output/teamcity
     title: Unit tests
+    reports-url: ${{ steps.reports.outputs.artifact-url }}
 ```
 
 The summary starts with a headline, then lists the failed tests of each failing suite, then a table of all suites (collapsed when there are more than 10):
@@ -58,6 +68,10 @@ The summary starts with a headline, then lists the failed tests of each failing 
 > | Sales | 681 | 5 | 39 | :x: failed |
 
 The first failures also get error annotations, which point at the test or fixture file when the stack trace names one.
+
+A suite lists at most 100 failures, and the summary stops listing them at 512 KiB: GitHub drops a step summary larger than 1 MiB. The summary then points to the `reports-url`.
+
+A suite with an empty log is shown as without results, not as passed. PHPUnit leaves the log empty when no test matched, and when it stopped while loading the tests, for example on a syntax error. When its bootstrap fails, PHPUnit writes no log at all, so that suite is missing from the summary. The job log shows what happened in both cases.
 
 ## Development
 

@@ -10,6 +10,10 @@ inputs:
     description: "Heading of the summary"
     required: false
     default: "PHPUnit results"
+  reports-url:
+    description: "Link to the full test reports, such as the artifact-url output of actions/upload-artifact. The summary points to it when it leaves failures out."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -19,7 +23,8 @@ runs:
       env:
         REPORT_PATH: ${{ inputs.path }}
         REPORT_TITLE: ${{ inputs.title }}
-      run: python3 "${GITHUB_ACTION_PATH}/report.py" "${REPORT_PATH}" "${REPORT_TITLE}"
+        REPORTS_URL: ${{ inputs.reports-url }}
+      run: python3 "${GITHUB_ACTION_PATH}/report.py" "${REPORT_PATH}" "${REPORT_TITLE}" "${REPORTS_URL}"
 
 branding:
   icon: "check-square"

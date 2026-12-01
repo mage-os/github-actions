@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarize PHPUnit TeamCity logs for a GitHub Actions job.
 
-Usage: report.py <directory with *.log files> [title]
+Usage: report.py <directory with *.log files> [title] [reports url]
 
 Each *.log file is the TeamCity log (phpunit --log-teamcity) of one suite, named after it. PHPUnit writes that log
 while the tests run, so it also lists the failures of a run that PHPUnit aborted, which the JUnit log, written at
@@ -9,6 +9,7 @@ the end, does not.
 
 The Markdown summary goes to $GITHUB_STEP_SUMMARY, or to stdout when that is not set. Error annotations for the
 first failures go to stdout as workflow commands. Exits 0: reporting never fails the job, the test step does.
+The reports url, if given, is where the summary sends readers for the failures it leaves out.
 """
 
 import glob
@@ -17,6 +18,9 @@ import re
 import sys
 
 MAX_ROWS_PER_SUITE = 100
+# GitHub drops a step summary larger than 1 MiB. The failure rows get at most half of that, the rest of the summary
+# takes a few hundred bytes per suite.
+MAX_FAILURE_BYTES = 512 * 1024
 MAX_EXPANDED_SUITES = 3
 MAX_TABLE_ROWS = 10
 MAX_ANNOTATIONS = 10
@@ -114,11 +118,21 @@ def broken(suite):
     return suite["ended_early"] or suite["failed_tests"] > 0
 
 
+def no_results(suite):
+    """An empty log: either no test matched, or PHPUnit stopped while loading the tests, say on a syntax error.
+
+    PHPUnit only writes to the log once the first suite starts, so the log alone can't tell the two apart.
+    """
+    return suite["planned"] is None and not broken(suite)
+
+
 def result(suite):
     if suite["ended_early"]:
         return ":warning: ended early (PHPUnit aborted or the job stopped), see the job log"
     if suite["failed_tests"]:
         return ":x: failed"
+    if no_results(suite):
+        return ":grey_question: no results (no test ran, or PHPUnit stopped before the first one), see the job log"
     if suite["planned"] == 0:
         return ":heavy_minus_sign: no tests"
     return ":white_check_mark: passed"
@@ -126,24 +140,47 @@ def result(suite):
 
 def headline(suites):
     failing = [suite for suite in suites if broken(suite)]
-    if not failing:
-        return ":white_check_mark: {} passed: {}, {} skipped.".format(
+    without_results = sum(1 for suite in suites if no_results(suite))
+    if failing:
+        line = ":x: {} of {} failed: {}".format(
+            len(failing),
             plural(len(suites), "suite"),
-            plural(sum(suite["planned"] or 0 for suite in suites), "test"),
-            sum(suite["skipped"] for suite in suites),
+            plural(sum(suite["failed_tests"] for suite in failing), "failed test"),
         )
-    line = ":x: {} of {} failed: {}".format(
-        len(failing),
-        plural(len(suites), "suite"),
-        plural(sum(suite["failed_tests"] for suite in failing), "failed test"),
-    )
-    ended_early = sum(1 for suite in failing if suite["ended_early"])
-    if ended_early:
-        line += ", {} ended early".format(plural(ended_early, "suite"))
+        ended_early = sum(1 for suite in failing if suite["ended_early"])
+        if ended_early:
+            line += ", {} ended early".format(plural(ended_early, "suite"))
+    else:
+        tests = plural(sum(suite["planned"] or 0 for suite in suites), "test")
+        skipped = sum(suite["skipped"] for suite in suites)
+        if without_results:
+            line = ":grey_question: {} of {} passed: {}, {} skipped".format(
+                len(suites) - without_results, plural(len(suites), "suite"), tests, skipped
+            )
+        else:
+            line = ":white_check_mark: {} passed: {}, {} skipped".format(plural(len(suites), "suite"), tests, skipped)
+    if without_results:
+        line += ", {} without results".format(plural(without_results, "suite"))
     return line + "."
 
 
-def failure_details(suite, expanded):
+def failure_rows(failing):
+    """The table rows of each failing suite, in order, as many as fit in MAX_FAILURE_BYTES."""
+    left = MAX_FAILURE_BYTES
+    tables = []
+    for suite in failing:
+        rows = []
+        for failure in suite["failures"][:MAX_ROWS_PER_SUITE]:
+            row = "| `{}` | {} |".format(cell(failure["test"]).replace("`", "'"), cell(failure["message"]))
+            left -= len(row.encode("utf-8")) + 1
+            if left < 0:
+                break
+            rows.append(row)
+        tables.append(rows)
+    return tables
+
+
+def failure_details(suite, rows, expanded):
     problems = [plural(suite["failed_tests"], "failed test")] if suite["failed_tests"] else []
     if suite["ended_early"]:
         problems.append("ended early")
@@ -151,27 +188,32 @@ def failure_details(suite, expanded):
     lines = ["", "<details{}><summary>{}</summary>".format(" open" if expanded else "", summary), ""]
     if suite["ended_early"]:
         lines += ["PHPUnit stopped before the suite finished. The job log shows why.", ""]
-    if suite["failures"]:
-        lines += ["| Test | Message |", "|---|---|"]
-        for failure in suite["failures"][:MAX_ROWS_PER_SUITE]:
-            lines.append("| `{}` | {} |".format(cell(failure["test"]).replace("`", "'"), cell(failure["message"])))
-        hidden = len(suite["failures"]) - MAX_ROWS_PER_SUITE
-        if hidden > 0:
-            lines.append("| … | and {} more |".format(hidden))
+    left_out = len(suite["failures"]) - len(rows)
+    if rows:
+        lines += ["| Test | Message |", "|---|---|"] + rows
+        if left_out:
+            lines.append("| … | and {} more |".format(left_out))
         lines.append("")
+    elif left_out:
+        lines += ["{} not listed: the summary reached its size limit.".format(plural(left_out, "failure")), ""]
     return lines + ["</details>"]
 
 
-def markdown(suites, title, directory):
+def markdown(suites, title, directory, reports_url=""):
     lines = ["## " + title, ""]
     if not suites:
-        lines.append("No PHPUnit TeamCity logs in `{}`: no suite ran.".format(directory))
+        # PHPUnit writes no log when it stops in its bootstrap
+        lines.append(":grey_question: No PHPUnit TeamCity logs found in `{}`, see the job log.".format(directory))
         return "\n".join(lines) + "\n"
 
     lines.append(headline(suites))
     failing = [suite for suite in suites if broken(suite)]
-    for suite in failing:
-        lines += failure_details(suite, len(failing) <= MAX_EXPANDED_SUITES)
+    tables = failure_rows(failing)
+    for suite, rows in zip(failing, tables):
+        lines += failure_details(suite, rows, len(failing) <= MAX_EXPANDED_SUITES)
+    if sum(len(rows) for rows in tables) < sum(len(suite["failures"]) for suite in failing):
+        reports = "[test reports]({})".format(reports_url) if reports_url else "TeamCity logs"
+        lines += ["", "Not all failures are listed. The {} have all of them.".format(reports)]
 
     table = ["| Suite | Tests | Failed | Skipped | Result |", "|---|---:|---:|---:|---|"]
     for suite in suites:
@@ -212,13 +254,14 @@ def annotations(suites):
 
 def main(argv):
     if len(argv) < 2:
-        print("Usage: report.py <directory with *.log files> [title]", file=sys.stderr)
+        print("Usage: report.py <directory with *.log files> [title] [reports url]", file=sys.stderr)
         return 2
     directory = argv[1]
     title = argv[2] if len(argv) > 2 and argv[2] else "PHPUnit results"
+    reports_url = argv[3] if len(argv) > 3 else ""
     suites = [parse(path) for path in sorted(glob.glob(os.path.join(directory, "*.log")))]
 
-    summary = markdown(suites, title, directory)
+    summary = markdown(suites, title, directory, reports_url)
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_file:
         with open(summary_file, "a", encoding="utf-8") as handle:
