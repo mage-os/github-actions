@@ -94,6 +94,29 @@ runs:
           --test:unit='if [ -d {{ MODULE_PATH }}Test/Unit ]; then ${WARDEN} env exec -T php-fpm ./vendor/bin/phpunit -c dev/tests/unit/phpunit.xml {{ MODULE_PATH }}Test/Unit; else echo "{{ MODULE_NAME }} has no unit test; fi' \
           --test:integration='${WARDEN} env exec -T --workdir /var/www/html/dev/tests/integration php-fpm ../../../vendor/bin/phpunit --configuration phpunit.xml.dist --testsuite '"'"'Magento Integration Tests Real Suite'"'"' --filter='"'"'/Magento/{{ MODULE_DIRECTORY }}/|Magento\\{{ MODULE_DIRECTORY }}'"'"' --log-junit=../../../phpunit-output/junit/{{ MODULE_DIRECTORY }}.xml'
 
+    - name: Map integration test directories to their modules
+      working-directory: ./main
+      shell: bash
+      run: |
+        # A module's integration tests and fixtures live in dev/tests/integration/testsuite/Magento/<Module>, which
+        # belongs to no Nx project. A change there affected nothing, so a pull request that only changed tests ran none.
+        node <<'EOF'
+        const fs = require('fs');
+        const workspace = JSON.parse(fs.readFileSync('workspace.json', 'utf8'));
+        const nxJson = JSON.parse(fs.readFileSync('nx.json', 'utf8'));
+        const implicitDependencies = nxJson.implicitDependencies || {};
+        for (const [name, project] of Object.entries(workspace.projects)) {
+          const match = /^(?:app\/code|lib\/internal)\/Magento\/([^/]+)\/$/.exec(project.root);
+          if (match) {
+            const pattern = `dev/tests/integration/testsuite/Magento/${match[1]}/**`;
+            implicitDependencies[pattern] = [...(implicitDependencies[pattern] || []), name];
+          }
+        }
+        nxJson.implicitDependencies = implicitDependencies;
+        fs.writeFileSync('nx.json', JSON.stringify(nxJson, null, 2));
+        console.log(`Mapped ${Object.keys(implicitDependencies).length} integration test directories to their modules`);
+        EOF
+
     - name: Print Affected
       working-directory: ./main
       shell: bash
