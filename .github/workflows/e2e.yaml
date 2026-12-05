@@ -141,6 +141,8 @@ jobs:
   e2e:
     name: "e2e tests"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: ${{ inputs.timeout_minutes }}
     outputs:
       base_url: ${{ steps.warden.outputs.base_url }}
@@ -164,6 +166,7 @@ jobs:
         repository: ${{ inputs.suite_repository }}
         ref: ${{ inputs.suite_ref }}
         path: suite
+        persist-credentials: false
 
     - name: Create the Mage-OS project
       uses: mage-os/github-actions/setup-magento@main

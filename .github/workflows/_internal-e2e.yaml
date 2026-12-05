@@ -32,6 +32,8 @@ jobs:
     name: "storefront and admin tests"
     if: "!startsWith(github.head_ref, 'release-please')"
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 60
     env:
       # setup:install, the hostname the runner resolves and the URL the browser
@@ -57,6 +59,7 @@ jobs:
     - uses: actions/checkout@v6
       with:
         path: actions
+        persist-credentials: false
 
     # mode: extension, like the other internal workflows: create-project
     # --no-install into ./_ghamagento, then install inside the container.
