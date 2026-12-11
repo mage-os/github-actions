@@ -6,7 +6,8 @@ describe('getMatrixForVersions advisory marking for mage-os', () => {
     it('carries the advisory ids for a listed version', () => {
         const result = getMatrixForVersions(project, ['mage-os/project-community-edition:1.0.2']);
 
-        expect(result.include[0].advisoryIgnoreIds).toBe('PKSA-w9tt-7782-78jx');
+        expect(result.include[0].advisoryIgnoreIds)
+            .toBe('PKSA-w9tt-7782-78jx PKSA-nw7t-jkd4-nbqj PKSA-v91r-5yvq-6fb3');
     });
 
     it('leaves the ids unset on a version that is not listed', () => {
@@ -31,6 +32,7 @@ describe('getMatrixForVersions advisory marking for mage-os', () => {
         expect(marked).toEqual([
             'mage-os/project-community-edition:1.0.2',
             'mage-os/project-community-edition:1.0.6',
+            'mage-os/project-community-edition:3.3.0',
         ]);
     });
 
