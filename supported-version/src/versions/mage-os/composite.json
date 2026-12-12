@@ -235,12 +235,26 @@
     "nginx": "nginx:1.28",
     "os": "ubuntu-24.04",
     "release": "2026-12-01T00:00:00+0000",
-    "eol": "2029-12-01T00:00:00+0000"
+    "eol": "2026-12-11T00:00:00+0000"
+  },
+  "mage-os/project-community-edition:>=4.2 <4.3": {
+    "magento": "mage-os/project-community-edition:>=4.2 <4.3",
+    "php": 8.4,
+    "composer": "2.11.4",
+    "mariadb": "mariadb:11.4",
+    "opensearch": "opensearchproject/opensearch:3",
+    "rabbitmq": "rabbitmq:4.1-management",
+    "valkey": "valkey/valkey:8",
+    "varnish": "varnish:7.7",
+    "nginx": "nginx:1.28",
+    "os": "ubuntu-24.04",
+    "release": "2026-12-11T00:00:00+0000",
+    "eol": "2029-12-11T00:00:00+0000"
   },
   "mage-os/project-community-edition": {
     "magento": "mage-os/project-community-edition",
     "php": 8.4,
-    "composer": "2.10.2",
+    "composer": "2.11.4",
     "mariadb": "mariadb:11.4",
     "opensearch": "opensearchproject/opensearch:3",
     "rabbitmq": "rabbitmq:4.1-management",
@@ -248,13 +262,13 @@
     "varnish": "varnish:7.7",
     "nginx": "nginx:1.28",
     "os": "ubuntu-24.04",
-    "release": "2026-12-01T00:00:00+0000",
-    "eol": "2029-12-01T00:00:00+0000"
+    "release": "2026-12-11T00:00:00+0000",
+    "eol": "2029-12-11T00:00:00+0000"
   },
   "mage-os/project-community-edition:next": {
     "magento": "mage-os/project-community-edition:next",
     "php": 8.4,
-    "composer": "2.10.2",
+    "composer": "2.11.4",
     "mariadb": "mariadb:11.4",
     "opensearch": "opensearchproject/opensearch:3",
     "rabbitmq": "rabbitmq:4.1-management",
@@ -262,7 +276,7 @@
     "varnish": "varnish:7.7",
     "nginx": "nginx:1.28",
     "os": "ubuntu-24.04",
-    "release": "2026-12-01T00:00:00+0000",
-    "eol": "2029-12-01T00:00:00+0000"
+    "release": "2026-12-11T00:00:00+0000",
+    "eol": "2029-12-11T00:00:00+0000"
   }
 }
