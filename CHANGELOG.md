@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.1.0](https://github.com/mage-os/github-actions/compare/v2.0.0...v2.1.0) (2026-12-12)
+
+
+### Features
+
+* **supported-version:** add Mage-OS 4.1.0 (Magento 2.4.9) ([6859198](https://github.com/mage-os/github-actions/commit/685919851c4c2023c03b0161b0553b312431045d))
+* **supported-version:** add Mage-OS 4.2.0 (Magento 2.4.9) ([#407](https://github.com/mage-os/github-actions/issues/407)) ([9c900c3](https://github.com/mage-os/github-actions/commit/9c900c3c8214a121f19fc11cdddc29e834f0d2b3))
+
+
+### Bug Fixes
+
+* **supported-version:** ignore the predis and jwt-framework advisories per version ([#406](https://github.com/mage-os/github-actions/issues/406)) ([b06452b](https://github.com/mage-os/github-actions/commit/b06452b362f12a3049e4b8889e140b2879c5e346))
+
 ## [2.0.0](https://github.com/mage-os/github-actions/compare/v1.7.3...v2.0.0) (2026-12-01)
 
 
