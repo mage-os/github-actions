@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.1.1](https://github.com/mage-os/github-actions/compare/v2.1.0...v2.1.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **supported-version:** unblock Mage-OS 2.0.0 and 2.1.0, date 4.2.0 to 2026-12-14 ([99df699](https://github.com/mage-os/github-actions/commit/99df699cd82dadea0533ff6e41d242739d930d38))
+
 ## [2.1.0](https://github.com/mage-os/github-actions/compare/v2.0.0...v2.1.0) (2026-12-12)
 
 
