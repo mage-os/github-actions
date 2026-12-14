@@ -235,7 +235,7 @@
     "nginx": "nginx:1.28",
     "os": "ubuntu-24.04",
     "release": "2026-12-01T00:00:00+0000",
-    "eol": "2026-12-11T00:00:00+0000"
+    "eol": "2026-12-14T00:00:00+0000"
   },
   "mage-os/project-community-edition:>=4.2 <4.3": {
     "magento": "mage-os/project-community-edition:>=4.2 <4.3",
@@ -248,8 +248,8 @@
     "varnish": "varnish:7.7",
     "nginx": "nginx:1.28",
     "os": "ubuntu-24.04",
-    "release": "2026-12-11T00:00:00+0000",
-    "eol": "2029-12-11T00:00:00+0000"
+    "release": "2026-12-14T00:00:00+0000",
+    "eol": "2029-12-14T00:00:00+0000"
   },
   "mage-os/project-community-edition": {
     "magento": "mage-os/project-community-edition",
@@ -262,8 +262,8 @@
     "varnish": "varnish:7.7",
     "nginx": "nginx:1.28",
     "os": "ubuntu-24.04",
-    "release": "2026-12-11T00:00:00+0000",
-    "eol": "2029-12-11T00:00:00+0000"
+    "release": "2026-12-14T00:00:00+0000",
+    "eol": "2029-12-14T00:00:00+0000"
   },
   "mage-os/project-community-edition:next": {
     "magento": "mage-os/project-community-edition:next",
@@ -276,7 +276,7 @@
     "varnish": "varnish:7.7",
     "nginx": "nginx:1.28",
     "os": "ubuntu-24.04",
-    "release": "2026-12-11T00:00:00+0000",
-    "eol": "2029-12-11T00:00:00+0000"
+    "release": "2026-12-14T00:00:00+0000",
+    "eol": "2029-12-14T00:00:00+0000"
   }
 }
