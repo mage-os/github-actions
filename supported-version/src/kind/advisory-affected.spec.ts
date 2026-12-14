@@ -15,6 +15,13 @@ describe('advisoryIgnoreIdsFor', () => {
         expect(advisoryIgnoreIdsFor('mage-os/project-community-edition:2.3.0')).toBe(JWT_FRAMEWORK_3);
     });
 
+    it('also returns the openai client advisory for the releases pinning module-automatic-translation 1.9.1', () => {
+        expect(advisoryIgnoreIdsFor('mage-os/project-community-edition:2.0.0'))
+            .toBe(`${JWT_FRAMEWORK_3} PKSA-vsw1-c3px-5pp8`);
+        expect(advisoryIgnoreIdsFor('mage-os/project-community-edition:2.1.0'))
+            .toBe(`${JWT_FRAMEWORK_3} PKSA-vsw1-c3px-5pp8`);
+    });
+
     it('returns the predis advisories for the 2.4.9-based mage-os releases', () => {
         expect(advisoryIgnoreIdsFor('mage-os/project-community-edition:3.0.0')).toBe(PREDIS_2);
         expect(advisoryIgnoreIdsFor('mage-os/project-community-edition:4.1.0')).toBe(PREDIS_2);

@@ -22,6 +22,10 @@ const JWT_FRAMEWORK_3 = ['PKSA-nw7t-jkd4-nbqj', 'PKSA-v91r-5yvq-6fb3'];
 // release is 3.8.0, outside the constraint these releases pinned.
 const PREDIS_2 = ['PKSA-b567-hr8h-6y87', 'PKSA-f9j7-4qg7-xnh7'];
 
+// openai-php/client ^0.10.3: affected up to 0.21.0. module-automatic-translation 1.9.1, which
+// these releases pin exactly, cannot move past 0.10.x.
+const OPENAI_CLIENT_0_10 = ['PKSA-vsw1-c3px-5pp8'];
+
 // magento/product-community-edition >=2.4.7,<2.4.7-p1 (CVE-2024-34102, "CosmicSting"). 2.4.7 is
 // meant to be that version, so nothing but ignoring the advisory lets it install.
 const COSMIC_STING = ['PKSA-db8d-773v-rd1n'];
@@ -34,7 +38,8 @@ const MAGENTO = 'magento/project-community-edition';
 
 export const advisoryAffectedVersions: Record<string, string[]> = {
     ...forVersions(MAGE_OS, ['1.0.2', '1.0.3', '1.0.4', '1.0.5', '1.0.6'], [...FLYSYSTEM_2, ...JWT_FRAMEWORK_3]),
-    ...forVersions(MAGE_OS, ['1.1.0', '1.1.1', '1.2.0', '1.3.0', '1.3.1', '2.0.0', '2.1.0', '2.2.0', '2.2.2', '2.3.0'], JWT_FRAMEWORK_3),
+    ...forVersions(MAGE_OS, ['1.1.0', '1.1.1', '1.2.0', '1.3.0', '1.3.1', '2.2.0', '2.2.2', '2.3.0'], JWT_FRAMEWORK_3),
+    ...forVersions(MAGE_OS, ['2.0.0', '2.1.0'], [...JWT_FRAMEWORK_3, ...OPENAI_CLIENT_0_10]),
     ...forVersions(MAGE_OS, ['3.0.0', '3.1.0', '3.2.0', '3.3.0', '3.4.0', '3.5.0', '3.6.0', '4.0.0', '4.1.0'], PREDIS_2),
 
     ...forVersions(MAGENTO, ['2.4.7'], [...COSMIC_STING, ...FLYSYSTEM_2, ...JWT_FRAMEWORK_3]),
