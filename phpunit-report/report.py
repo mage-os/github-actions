@@ -5,7 +5,7 @@ Usage: report.py <directory with *.log files> [title] [reports url]
 
 Each *.log file is the TeamCity log (phpunit --log-teamcity) of one suite, named after it. PHPUnit writes that log
 while the tests run, so it also lists the failures of a run that PHPUnit aborted, which the JUnit log, written at
-the end, does not.
+the end, does not. Nx also saves the PHPUnit exit code in <suite>.exit for errors missing from TeamCity.
 
 The Markdown summary goes to $GITHUB_STEP_SUMMARY, or to stdout when that is not set. Error annotations for the
 first failures go to stdout as workflow commands. Exits 0: reporting never fails the job, the test step does.
@@ -59,6 +59,15 @@ def source_location(details):
     return None
 
 
+def exit_code(path):
+    """Read the optional exit code saved next to a TeamCity log by the Nx workflow."""
+    try:
+        with open(os.path.splitext(path)[0] + ".exit", encoding="ascii") as status:
+            return int(status.read())
+    except (OSError, ValueError):
+        return None
+
+
 def parse(path):
     """Read one suite's TeamCity log.
 
@@ -67,8 +76,10 @@ def parse(path):
     """
     suite = {
         "name": os.path.splitext(os.path.basename(path))[0],
+        "exit_code": exit_code(path),
         "planned": None,
         "skipped": 0,
+        "skipped_classes": 0,
         "failures": [],
     }
     open_suites = []
@@ -87,7 +98,11 @@ def parse(path):
             elif event == "testSuiteFinished" and open_suites:
                 open_suites.pop()
             elif event == "testIgnored":
-                suite["skipped"] += 1
+                # A skip in setUpBeforeClass() names the class and gives no count of its tests.
+                if open_suites and attributes.get("name") == open_suites[-1]:
+                    suite["skipped_classes"] += 1
+                else:
+                    suite["skipped"] += 1
             elif event == "testFailed":
                 test = qualify(attributes.get("name", "?"), open_suites)
                 message = attributes.get("message", "").strip()
@@ -110,12 +125,25 @@ def cell(text):
     return text.replace("|", "\\|")
 
 
-def plural(count, word):
-    return "{} {}{}".format(count, word, "" if count == 1 else "s")
+def plural(count, word, suffix="s"):
+    return "{} {}{}".format(count, word, "" if count == 1 else suffix)
+
+
+def skip_count(suites):
+    tests = sum(suite["skipped"] for suite in suites)
+    classes = sum(suite["skipped_classes"] for suite in suites)
+    if not classes:
+        return str(tests)
+    return (plural(tests, "test") + " and " if tests else "") + plural(classes, "class", "es")
 
 
 def broken(suite):
-    return suite["ended_early"] or suite["failed_tests"] > 0
+    return suite["ended_early"] or suite["failed_tests"] > 0 or bool(suite["exit_code"])
+
+
+def runner_error(suite):
+    """PHPUnit can exit with an error after writing a complete log with no failed tests."""
+    return bool(suite["exit_code"]) and not suite["ended_early"] and not suite["failed_tests"]
 
 
 def no_results(suite):
@@ -131,6 +159,8 @@ def result(suite):
         return ":warning: ended early (PHPUnit aborted or the job stopped), see the job log"
     if suite["failed_tests"]:
         return ":x: failed"
+    if suite["exit_code"]:
+        return ":x: PHPUnit exited with code {}, see the job log".format(suite["exit_code"])
     if no_results(suite):
         return ":grey_question: no results (no test ran, or PHPUnit stopped before the first one), see the job log"
     if suite["planned"] == 0:
@@ -142,17 +172,20 @@ def headline(suites):
     failing = [suite for suite in suites if broken(suite)]
     without_results = sum(1 for suite in suites if no_results(suite))
     if failing:
-        line = ":x: {} of {} failed: {}".format(
-            len(failing),
-            plural(len(suites), "suite"),
-            plural(sum(suite["failed_tests"] for suite in failing), "failed test"),
-        )
+        problems = []
+        failed_tests = sum(suite["failed_tests"] for suite in failing)
+        if failed_tests:
+            problems.append(plural(failed_tests, "failed test"))
         ended_early = sum(1 for suite in failing if suite["ended_early"])
         if ended_early:
-            line += ", {} ended early".format(plural(ended_early, "suite"))
+            problems.append("{} ended early".format(plural(ended_early, "suite")))
+        errors = sum(1 for suite in failing if runner_error(suite))
+        if errors:
+            problems.append("{} with a PHPUnit error".format(plural(errors, "suite")))
+        line = ":x: {} of {} failed: {}".format(len(failing), plural(len(suites), "suite"), ", ".join(problems))
     else:
         tests = plural(sum(suite["planned"] or 0 for suite in suites), "test")
-        skipped = sum(suite["skipped"] for suite in suites)
+        skipped = skip_count(suites)
         if without_results:
             line = ":grey_question: {} of {} passed: {}, {} skipped".format(
                 len(suites) - without_results, plural(len(suites), "suite"), tests, skipped
@@ -181,6 +214,8 @@ def failure_rows(failing):
 
 
 def failure_details(suite, rows, expanded):
+    if runner_error(suite):
+        return ["", "**{}** {}".format(suite["name"], result(suite))]
     problems = [plural(suite["failed_tests"], "failed test")] if suite["failed_tests"] else []
     if suite["ended_early"]:
         problems.append("ended early")
@@ -220,7 +255,7 @@ def markdown(suites, title, directory, reports_url=""):
         planned = "?" if suite["planned"] is None else str(suite["planned"])
         table.append(
             "| {} | {} | {} | {} | {} |".format(
-                suite["name"], planned, suite["failed_tests"], suite["skipped"], result(suite)
+                suite["name"], planned, suite["failed_tests"], skip_count([suite]), result(suite)
             )
         )
     if len(suites) > MAX_TABLE_ROWS:

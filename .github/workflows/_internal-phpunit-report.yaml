@@ -6,6 +6,7 @@ on:
     - main
     paths:
     - ".github/workflows/_internal-phpunit-report.yaml"
+    - "nx-integration-tests-setup/**"
     - "phpunit-report/**"
     - "!(**/*.md)"
   pull_request:
@@ -13,6 +14,7 @@ on:
     - main
     paths:
     - ".github/workflows/_internal-phpunit-report.yaml"
+    - "nx-integration-tests-setup/**"
     - "phpunit-report/**"
     - "!(**/*.md)"
 

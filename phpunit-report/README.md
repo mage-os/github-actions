@@ -20,7 +20,14 @@ See the [action.yml](./action.yml)
 
 ```yml
 - name: Run tests
-  run: vendor/bin/phpunit --log-teamcity phpunit-output/teamcity/Unit.log
+  run: |
+    mkdir -p phpunit-output/teamcity
+    report=phpunit-output/teamcity/Unit
+    : > "$report.log"
+    status=0
+    vendor/bin/phpunit --log-teamcity "$report.log" || status=$?
+    printf '%s\n' "$status" > "$report.exit"
+    exit "$status"
 
 - name: Upload test reports
   id: reports
@@ -71,11 +78,15 @@ The first failures also get error annotations, which point at the test or fixtur
 
 A suite lists at most 100 failures, and the summary stops listing them at 512 KiB: GitHub drops a step summary larger than 1 MiB. The summary then points to the `reports-url`.
 
-A suite with an empty log is shown as without results, not as passed. PHPUnit leaves the log empty when no test matched, and when it stopped while loading the tests, for example on a syntax error. When its bootstrap fails, PHPUnit writes no log at all, so that suite is missing from the summary. The job log shows what happened in both cases.
+The Nx workflow and the example above save the PHPUnit exit code in `<suite>.exit` next to `<suite>.log`. A nonzero exit marks the suite as failed even when TeamCity omits the error, as can happen with a broken data provider or an exception in `tearDownAfterClass()`. Creating the log before starting PHPUnit also keeps bootstrap errors visible.
+
+The exit code file is optional. With only a TeamCity log, the action can report only what PHPUnit wrote there. An empty log without a recorded error shows as *no results*. This can happen when no test matched the filter.
+
+When `setUpBeforeClass()` skips an entire class, TeamCity gives no count of the tests in it. The summary counts skipped classes separately from individual tests, for example *1 test and 2 classes skipped*.
 
 ## Development
 
-The script needs only Python 3, which GitHub-hosted runners provide. Run its tests with:
+The report uses only the Python 3 standard library. The test suite also uses Bash to check the Nx runner. Run the tests from the repository root.
 
 ```sh
 python3 -m unittest discover -s phpunit-report/test

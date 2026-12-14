@@ -2,9 +2,11 @@ import contextlib
 import io
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -16,6 +18,34 @@ FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 
 def fixture(name):
     return os.path.join(FIXTURES, name + ".log")
+
+
+def parse_with_exit(name, code):
+    with tempfile.TemporaryDirectory() as directory:
+        log = shutil.copy(fixture(name), directory)
+        with open(os.path.join(directory, name + ".exit"), "w") as status:
+            status.write("{}\n".format(code))
+        return report.parse(log)
+
+
+class NxTest(unittest.TestCase):
+    def test_bootstrap_error_reaches_nx_and_the_report_even_without_a_phpunit_log(self):
+        runner = Path(__file__).resolve().parents[2] / "nx-integration-tests-setup" / "run-integration-tests.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workdir = root / "dev/tests/integration"
+            workdir.mkdir(parents=True)
+            phpunit = root / "vendor/bin/phpunit"
+            phpunit.parent.mkdir(parents=True)
+            phpunit.write_text("#!/bin/sh\nexit 2\n")
+            phpunit.chmod(0o755)
+
+            run = subprocess.run(["bash", runner, "Demo"], cwd=workdir)
+
+            self.assertEqual(2, run.returncode)
+            suite = report.parse(root / "phpunit-output/teamcity/Demo.log")
+            self.assertEqual(2, suite["exit_code"])
+            self.assertTrue(report.broken(suite))
 
 
 class ParseTest(unittest.TestCase):
@@ -73,6 +103,40 @@ class ParseTest(unittest.TestCase):
 
 
 class MarkdownTest(unittest.TestCase):
+    def test_class_skips_are_separate_from_individual_test_skips(self):
+        skipped = report.parse(fixture("SkippedClass"))
+
+        summary = report.markdown([skipped], "Tests", "logs")
+
+        self.assertIn("1 suite passed: 2 tests, 1 class skipped.", summary)
+        self.assertIn("| SkippedClass | 2 | 0 | 1 class |", summary)
+
+        mixed = dict(skipped, name="Mixed", planned=3, skipped=1)
+        summary = report.markdown([skipped, mixed], "Tests", "logs")
+
+        self.assertIn("2 suites passed: 5 tests, 1 test and 2 classes skipped.", summary)
+        self.assertIn("| Mixed | 3 | 0 | 1 test and 1 class |", summary)
+
+    def test_nonzero_exit_with_a_clean_or_empty_log_fails_the_suite(self):
+        suites = [parse_with_exit("Passing", 2), parse_with_exit("Empty", 2)]
+
+        summary = report.markdown(suites, "Tests", "logs")
+
+        self.assertIn(":x: 2 of 2 suites failed: 2 suites with a PHPUnit error.", summary)
+        self.assertIn("| Passing | 2 | 0 | 0 | :x: PHPUnit exited with code 2, see the job log |", summary)
+        self.assertIn("| Empty | ? | 0 | 0 | :x: PHPUnit exited with code 2, see the job log |", summary)
+        self.assertNotIn("0 failed tests", summary)
+        self.assertEqual([], report.annotations(suites))
+
+    def test_zero_exit_and_reported_failures_keep_the_teamcity_result(self):
+        suites = [parse_with_exit("Passing", 0), parse_with_exit("Failing", 1), parse_with_exit("Aborted", 4)]
+
+        summary = report.markdown(suites, "Tests", "logs")
+
+        self.assertIn(":x: 2 of 3 suites failed: 3 failed tests, 1 suite ended early.", summary)
+        self.assertIn("| Passing | 2 | 0 | 0 | :white_check_mark: passed |", summary)
+        self.assertNotIn("PHPUnit exited", summary)
+
     def test_summary_lists_failures_before_the_suites(self):
         suites = [report.parse(fixture(name)) for name in ("Aborted", "Failing", "Passing")]
 
