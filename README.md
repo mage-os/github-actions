@@ -29,6 +29,7 @@ Opinionated Github Actions and Workflows to make building, testing, and maintain
 | [Fix Magento Install](./fix-magento-install/README.md) | A Github Action that fixes Magento before `composer install`                              |
 | [Cache Magento](./cache-magento/README.md)             | A Github Action that creates a composer cache for a Magento extension or store.           |
 | [Setup Magento](./setup-magento/README.md)             | A Github Action that sets up Magento before `composer install` for an extension or store. |
+| [Install Extension](./install-extension/README.md)     | Installs the extension checkout and verifies its files and Magento module registration. |
 | [Get Magento Version](./get-magento-version/README.md) | A Github Action that computes the installed Magento version.                              |
 | [Installation Test](./installation-test/README.md)     | A Github Action that tests the installability of a Magento Package                        |
 | [Semver Compare](./semver-compare/README.md)           | A Github Action that semantically compares two versions                                   |
