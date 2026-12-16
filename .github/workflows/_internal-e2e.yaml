@@ -63,6 +63,14 @@ jobs:
 
     # mode: extension, like the other internal workflows: create-project
     # --no-install into ./_ghamagento, then install inside the container.
+    #
+    # Pinned like the services above, but a pin has to stay installable, and
+    # Composer 2.9+ now refuses every release before 4.2.0: they require
+    # predis/predis ^2.0, which advisories PKSA-b567-hr8h-6y87 and
+    # PKSA-f9j7-4qg7-xnh7 cover entirely. 4.2.0 moved to ^3.8 and installs
+    # with no advisory ignored. Moving this pin is the fix, not ignoring the
+    # advisories: a canary that installs only by ignoring them is not what
+    # anyone runs.
     - name: Create the Mage-OS project
       uses: ./actions/setup-magento
       with:
@@ -70,7 +78,7 @@ jobs:
         tools: "composer:v2"
         mode: extension
         magento_repository: "https://repo.mage-os.org/"
-        magento_version: "mage-os/project-community-edition:4.0.0"
+        magento_version: "mage-os/project-community-edition:4.2.0"
 
     - name: Serve the store in Warden
       id: warden
