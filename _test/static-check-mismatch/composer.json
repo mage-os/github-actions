@@ -1,0 +1,6 @@
+{
+  "name": "mage-os/static-check-mismatch",
+  "description": "Static check fixture",
+  "type": "magento2-module",
+  "license": "MIT"
+}

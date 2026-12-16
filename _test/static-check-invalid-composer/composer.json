@@ -1,0 +1,6 @@
+{
+  "name": "INVALID PACKAGE NAME",
+  "description": "Static check fixture",
+  "type": "library",
+  "license": "MIT"
+}
