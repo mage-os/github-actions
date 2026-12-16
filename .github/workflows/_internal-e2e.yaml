@@ -49,6 +49,9 @@ jobs:
       # Declared once and handed to both the install and the suite: two
       # opinions about the admin URL is a 404 that looks like a broken admin.
       ADMIN_FRONTNAME: "admin"
+      # Warden's global Mailhog, behind the same Traefik as the store:
+      # mailhog.${WARDEN_SERVICE_DOMAIN}, which defaults to warden.test.
+      MAILHOG_HOST: mailhog.warden.test
       # Hardcoded by warden/setup-environment. Not a secret: a throwaway store
       # that exists for the length of the job.
       ADMIN_USER: "admin"
@@ -167,6 +170,23 @@ jobs:
 
         if [ "${STATUS}" != "200" ]; then
           echo "::error::the store answered ${STATUS}, not 200 -- nothing below this ran against a working store"
+          exit 1
+        fi
+
+    # The store sends its mail to Mailhog through mhsendmail with no setup, but
+    # the runner has no resolver for Warden's service domain. Its own step, as
+    # in e2e.yaml, so an unreachable mailbox is not read as an order
+    # confirmation that "never arrived". Without it the suite records the
+    # email as not checked, which is how this canary skipped it at first.
+    - name: Reach the mailbox the store sends to
+      shell: bash
+      run: |
+        echo "127.0.0.1 ${MAILHOG_HOST}" | sudo tee -a /etc/hosts
+        STATUS="$(curl --silent --show-error --insecure --output /dev/null --write-out '%{http_code}' "https://${MAILHOG_HOST}/api/v2/messages")"
+        echo "https://${MAILHOG_HOST}/api/v2/messages -> ${STATUS}"
+
+        if [ "${STATUS}" != "200" ]; then
+          echo "::error::Mailhog answered ${STATUS}, not 200 -- the specs that read mail cannot"
           exit 1
         fi
 
@@ -303,6 +323,7 @@ jobs:
       working-directory: ${{ env.E2E_DIRECTORY }}
       env:
         PLAYWRIGHT_BASE_URL: ${{ steps.warden.outputs.base_url }}
+        E2E_MAILHOG_URL: https://${{ env.MAILHOG_HOST }}
         MAGEOS_VERSION: ${{ steps.stack.outputs.mageos }}
         MAGENTO_VERSION: ${{ steps.stack.outputs.magento }}
         MAGENTO_ADMIN_USER: ${{ env.ADMIN_USER }}
