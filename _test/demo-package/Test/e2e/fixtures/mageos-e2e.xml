@@ -19,8 +19,8 @@
   One consequence of keeping this file outside setup/performance-toolkit:
   FixtureConfig derives the profile's di.xml from dirname() of this file, so
   the toolkit's own di.xml is not loaded. All it does is mock the mail
-  transport, and nothing here generates customers or orders, so nothing tries
-  to send mail. The smtp/disable config below covers the rest.
+  transport, which is the reverse of what this profile wants: guest checkout
+  reads the confirmation the real transport sends. See smtp/disable below.
 
   Also absent: the two admin settings small.xml carries,
   admin/security/use_form_key and admin_account_sharing. The gate does need
@@ -66,13 +66,21 @@
         <product_attribute_sets>0</product_attribute_sets>
 
         <configs>
-            <!-- No SMTP on a CI runner. A failed order confirmation email
-                 must not obscure a real checkout failure. -->
+            <!-- Mail on: the stock default, stated because guest checkout
+                 reads the order confirmation it sends. Under Warden that mail
+                 goes to Mailhog with no further setup, through mhsendmail.
+
+                 This was 1 until the confirmation was checked, on the belief
+                 that a runner had nowhere to send. It does, and with mail off
+                 OrderSender leaves the order at send_email = 0 and nothing is
+                 sent or logged, so the step reading it failed with an empty
+                 mailbox. Stated as 0 rather than dropped, so re-running this
+                 profile also undoes the 1 on a store an older copy seeded. -->
             <config>
                 <path>system/smtp/disable</path>
                 <scope>default</scope>
                 <scopeId>0</scopeId>
-                <value>1</value>
+                <value>0</value>
             </config>
             <!-- Already the stock default; stated so this profile carries
                  what guest checkout needs rather than relying on it.

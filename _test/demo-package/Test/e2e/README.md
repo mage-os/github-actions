@@ -61,6 +61,13 @@ npm test
 `storefront/guest-checkout.spec.ts` needs a salable product, which a bare
 `setup:install` does not have. Seed one first -- see [Fixtures](#fixtures).
 
+It also reads the order confirmation email from Mailhog when
+`E2E_MAILHOG_URL` is set, and records "not checked" on the test when it is
+not. Under Warden that is `https://mailhog.warden.test`: the store already
+sends there through mhsendmail. A store seeded by an older copy of the
+fixture profile has `system/smtp/disable` set to 1 and sends nothing; re-run
+the profile, or set it back to 0.
+
 The admin specs need an admin account and a reachable admin URL. Set
 `MAGENTO_ADMIN_USER`, `MAGENTO_ADMIN_PASSWORD` and `MAGENTO_ADMIN_FRONTNAME`
 in `.env` if your store does not match the defaults in `admin/support.ts`, and

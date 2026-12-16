@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
+import { mailhogUrl, mailTo } from '../mailbox';
 import { luma } from './luma';
 import { awaitFormKey, fillAddressFields, selectRequiredOptions } from './support';
 
@@ -12,13 +13,20 @@ import { awaitFormKey, fillAddressFields, selectRequiredOptions } from './suppor
 // It needs a salable product, which a bare setup:install does not have. See
 // fixtures/mageos-e2e.xml.
 
-const shopper = {
-    email: `mageos-e2e-${Date.now()}@example.com`,
-    firstname: 'Mage',
-    lastname: 'Tester',
-};
+type Shopper = { email: string; firstname: string; lastname: string };
 
-async function fillShippingAddress(page: Page) {
+// Made per attempt, not per file load. The confirmation step below finds the
+// order's mail by this address, and a retry that reused the first attempt's
+// address would find the first attempt's mail.
+function newGuest(): Shopper {
+    return {
+        email: `mageos-e2e-guest-${Date.now()}@example.test`,
+        firstname: 'Mage',
+        lastname: 'Tester',
+    };
+}
+
+async function fillShippingAddress(page: Page, shopper: Shopper) {
     const form = page.locator(luma.shippingForm);
 
     // The name is this spec's -- a guest's name is whatever they type -- and
@@ -30,7 +38,10 @@ async function fillShippingAddress(page: Page) {
 }
 
 test.describe('Guest checkout', () => {
-    test('places an order as a guest', { tag: ['@checkout', '@guest'] }, async ({ page }) => {
+    test('places an order as a guest', { tag: ['@checkout', '@guest'] }, async ({ page, request }) => {
+        const shopper = newGuest();
+        let incrementId = '';
+
         await test.step('a category in the main navigation lists products', async () => {
             await page.goto('/');
 
@@ -81,7 +92,7 @@ test.describe('Guest checkout', () => {
 
             await expect(page.locator(luma.checkoutEmail)).toBeVisible();
             await page.locator(luma.checkoutEmail).fill(shopper.email);
-            await fillShippingAddress(page);
+            await fillShippingAddress(page, shopper);
 
             // The rate pool is requested from the server once the address is
             // complete. No rate means no checkout, which is a release blocker.
@@ -118,6 +129,41 @@ test.describe('Guest checkout', () => {
             // when the viewer can open the order, so a guest gets a bare
             // <span>. Digits also keep this assertion locale-independent.
             await expect(page.locator(luma.successBlock)).toContainText(/\d{9}/);
+            incrementId = (await page.locator(luma.successBlock).innerText()).match(/\d{9}/)?.[0] ?? '';
+        });
+
+        // The last thing an order does, and the only one a shopper is told
+        // about after leaving the page: OrderSender renders the
+        // sales_email_order_template and hands it to the mail transport in
+        // the request that placed the order (sales_email/general/async_sending
+        // ships 0). That covers the template engine, which renders the totals
+        // and the items block a second time, away from the page, and
+        // Magento_Email's Transport on its default sendmail branch. Not its
+        // smtp branch: that is a store setting this gate leaves at default.
+        await test.step('the shopper is emailed an order confirmation', async () => {
+            if (!mailhogUrl) {
+                test.info().annotations.push({
+                    type: 'not checked',
+                    description: 'E2E_MAILHOG_URL is not set, so the order confirmation email was not read.',
+                });
+                return;
+            }
+
+            const mail = await mailTo(request, shopper.email);
+
+            // Exactly one. Two would mean the order was sent twice -- an
+            // observer and a plugin both firing, say -- which a shopper sees
+            // and a merchant gets complaints about.
+            expect(mail, `one order confirmation should go to ${shopper.email}`).toHaveLength(1);
+            const [confirmation] = mail;
+
+            // The shipped template's subject is "Your %store_name order
+            // confirmation"; matched on the part that holds for any store name.
+            expect(confirmation.subject).toMatch(/order confirmation/i);
+            expect(
+                confirmation.body,
+                'the email should name the order the success page did',
+            ).toContain(incrementId);
         });
     });
 });

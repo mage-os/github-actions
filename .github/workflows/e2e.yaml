@@ -97,7 +97,8 @@ on:
         type: string
         default: "npx playwright test"
         description: >
-          Run from test_directory with PLAYWRIGHT_BASE_URL set. Keep evidence
+          Run from test_directory with PLAYWRIGHT_BASE_URL and E2E_MAILHOG_URL
+          (Warden's Mailhog, which the store sends to) set. Keep evidence
           policy (trace, video, screenshot) in the suite's own config, not in
           flags here: a CLI flag overrides the config.
       node_version:
@@ -152,6 +153,9 @@ jobs:
       TRAEFIK_SUBDOMAIN: app
       # The suite is checked out here, and the tests run in SUITE/<dir>.
       SUITE: suite
+      # Warden's global Mailhog, behind the same Traefik as the store:
+      # mailhog.${WARDEN_SERVICE_DOMAIN}, which defaults to warden.test.
+      MAILHOG_HOST: mailhog.warden.test
       # Hardcoded by warden/setup-environment's admin:user:create step, so not
       # inputs. Not secrets either -- a throwaway store for one job.
       ADMIN_USER: "admin"
@@ -259,6 +263,23 @@ jobs:
 
         if [ "${STATUS}" != "200" ]; then
           echo "::error::the store answered ${STATUS}, not 200 -- nothing below this ran against a working store"
+          exit 1
+        fi
+
+    # The store sends its mail to Mailhog through mhsendmail with no setup, but
+    # the runner has no resolver for Warden's service domain, the same reason
+    # configure_host_resolution exists for the store's own hostname. Checked
+    # here so an unreachable mailbox is its own red step, not an order
+    # confirmation that "never arrived".
+    - name: Reach the mailbox the store sends to
+      shell: bash
+      run: |
+        echo "127.0.0.1 ${MAILHOG_HOST}" | sudo tee -a /etc/hosts
+        STATUS="$(curl --silent --show-error --insecure --output /dev/null --write-out '%{http_code}' "https://${MAILHOG_HOST}/api/v2/messages")"
+        echo "https://${MAILHOG_HOST}/api/v2/messages -> ${STATUS}"
+
+        if [ "${STATUS}" != "200" ]; then
+          echo "::error::Mailhog answered ${STATUS}, not 200 -- the specs that read mail cannot"
           exit 1
         fi
 
@@ -400,6 +421,7 @@ jobs:
       env:
         TEST_COMMAND: ${{ inputs.test_command }}
         PLAYWRIGHT_BASE_URL: ${{ steps.warden.outputs.base_url }}
+        E2E_MAILHOG_URL: https://${{ env.MAILHOG_HOST }}
         MAGEOS_VERSION: ${{ steps.stack.outputs.mageos }}
         MAGENTO_VERSION: ${{ steps.stack.outputs.magento }}
         MAGENTO_ADMIN_USER: ${{ env.ADMIN_USER }}
