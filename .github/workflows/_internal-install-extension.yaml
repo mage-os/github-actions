@@ -1,0 +1,204 @@
+name: Install Extension Test
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths:
+      - 'install-extension/**'
+      - '.github/workflows/_internal-install-extension.yaml'
+      - '_test/demo-package/**'
+      - 'setup-magento/**'
+      - 'supported-version/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'install-extension/**'
+      - '.github/workflows/_internal-install-extension.yaml'
+      - '_test/demo-package/**'
+      - 'setup-magento/**'
+      - 'supported-version/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-extension-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install-extension:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [workspace, fixture, external]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Make the demo module the workspace-root checkout
+        if: matrix.layout == 'workspace'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mv "$GITHUB_WORKSPACE/_test/demo-package" "$RUNNER_TEMP/demo-source"
+          rsync -a "$RUNNER_TEMP/demo-source/" "$GITHUB_WORKSPACE/"
+
+      - uses: ./setup-magento
+        id: magento
+        with:
+          mode: extension
+          php-version: '8.3'
+          tools: composer:v2
+          magento_version: magento/project-community-edition:2.4.7-p4
+
+      - name: Select Magento location
+        id: project
+        shell: bash
+        env:
+          MAGENTO_DIRECTORY: ${{ steps.magento.outputs.path }}
+          LAYOUT: ${{ matrix.layout }}
+        run: |
+          set -euo pipefail
+          test "$MAGENTO_DIRECTORY" = "$GITHUB_WORKSPACE/_ghamagento"
+          if [[ "$LAYOUT" == external ]]; then
+            mv "$MAGENTO_DIRECTORY" "$RUNNER_TEMP/magento-external"
+            MAGENTO_DIRECTORY="$RUNNER_TEMP/magento-external"
+          fi
+          echo "path=$MAGENTO_DIRECTORY" >> "$GITHUB_OUTPUT"
+
+      - uses: ./supported-version
+        id: advisories
+        with:
+          kind: custom
+          custom_versions: magento/project-community-edition:2.4.7-p4
+
+      - name: Install with the default source_folder
+        if: matrix.layout == 'workspace'
+        id: default-install
+        uses: ./install-extension
+        with:
+          magento_directory: ${{ steps.project.outputs.path }}
+          advisory_ignore_ids: ${{ fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds }}
+
+      - name: Install the demo fixture
+        if: matrix.layout != 'workspace'
+        id: fixture-install
+        uses: ./install-extension
+        with:
+          magento_directory: ${{ steps.project.outputs.path }}
+          source_folder: _test/demo-package
+          advisory_ignore_ids: ${{ fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds }}
+
+      - name: Assert outputs, staging layout, and ignored VCS files
+        shell: bash
+        env:
+          PACKAGE_PATH: ${{ steps.default-install.outputs.package_path || steps.fixture-install.outputs.package_path }}
+          MODULE_NAME: ${{ steps.default-install.outputs.module_name || steps.fixture-install.outputs.module_name }}
+          MAGENTO_DIRECTORY: ${{ steps.project.outputs.path }}
+          LAYOUT: ${{ matrix.layout }}
+        run: |
+          set -euo pipefail
+          test "$MODULE_NAME" = Graycore_DemoPackage
+          test ! -L "$PACKAGE_PATH"
+          case "$PACKAGE_PATH" in
+            "$MAGENTO_DIRECTORY"/vendor/*) ;;
+            *) echo 'package_path is outside vendor' >&2; exit 1 ;;
+          esac
+          source="$GITHUB_WORKSPACE/_test/demo-package"
+          if [[ "$LAYOUT" == workspace ]]; then
+            source="$GITHUB_WORKSPACE"
+          fi
+          # PHP expands argv; the shell must pass it literally.
+          # shellcheck disable=SC2016
+          staging=$(php -r 'require "install-extension/common.php"; echo stagingPath(packageName(manifest($argv[1])));' "$source")
+          test ! -e "$staging/.git"
+          test ! -e "$staging/_ghamagento"
+          test ! -e "$PACKAGE_PATH/_ghamagento"
+          mkdir -p "$PACKAGE_PATH/.git"
+          printf 'ignored VCS contents\n' > "$PACKAGE_PATH/.git/ignored"
+          php install-extension/proof.php "$MAGENTO_DIRECTORY" "$source" > "$RUNNER_TEMP/proof-positive.log" 2>&1
+          cat "$RUNNER_TEMP/proof-positive.log"
+          grep -F 'File trees match' "$RUNNER_TEMP/proof-positive.log"
+          grep -Fx "$MODULE_NAME registered at $PACKAGE_PATH" "$RUNNER_TEMP/proof-positive.log"
+
+      - name: Reject a changed installed copy and a changed original checkout
+        shell: bash
+        env:
+          PACKAGE_PATH: ${{ steps.default-install.outputs.package_path || steps.fixture-install.outputs.package_path }}
+          MAGENTO_DIRECTORY: ${{ steps.project.outputs.path }}
+          LAYOUT: ${{ matrix.layout }}
+        run: |
+          set -euo pipefail
+          source="$GITHUB_WORKSPACE/_test/demo-package"
+          if [[ "$LAYOUT" == workspace ]]; then
+            source="$GITHUB_WORKSPACE"
+          fi
+          cp "$PACKAGE_PATH/registration.php" "$RUNNER_TEMP/registration.php"
+          printf '\n// changed installed copy\n' >> "$PACKAGE_PATH/registration.php"
+          if php install-extension/proof.php "$MAGENTO_DIRECTORY" "$source" > "$RUNNER_TEMP/proof.log" 2>&1; then
+            echo 'Proof accepted a changed installed file' >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/proof.log"
+          grep -F 'registration.php: differs' "$RUNNER_TEMP/proof.log"
+          cp "$RUNNER_TEMP/registration.php" "$PACKAGE_PATH/registration.php"
+          printf '\n// changed original checkout\n' >> "$source/registration.php"
+          if php install-extension/proof.php "$MAGENTO_DIRECTORY" "$source" > "$RUNNER_TEMP/proof.log" 2>&1; then
+            echo 'Proof compared against staging instead of the original checkout' >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/proof.log"
+          grep -F 'registration.php: differs' "$RUNNER_TEMP/proof.log"
+          cp "$RUNNER_TEMP/registration.php" "$source/registration.php"
+
+      - name: Reject tampering in archive-excluded tests and package provenance
+        shell: bash
+        env:
+          PACKAGE_PATH: ${{ steps.default-install.outputs.package_path || steps.fixture-install.outputs.package_path }}
+          MAGENTO_DIRECTORY: ${{ steps.project.outputs.path }}
+          LAYOUT: ${{ matrix.layout }}
+        run: |
+          set -euo pipefail
+          source="$GITHUB_WORKSPACE/_test/demo-package"
+          if [[ "$LAYOUT" == workspace ]]; then
+            source="$GITHUB_WORKSPACE"
+          fi
+          test_file=Test/Unit/ItWorksTest.php
+          cp "$PACKAGE_PATH/$test_file" "$RUNNER_TEMP/ItWorksTest.php"
+          printf '\n// changed archive-excluded test\n' >> "$PACKAGE_PATH/$test_file"
+          if php install-extension/proof.php "$MAGENTO_DIRECTORY" "$source" > "$RUNNER_TEMP/proof.log" 2>&1; then
+            echo 'Proof accepted a changed archive-excluded test file' >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/proof.log"
+          grep -F "$test_file: differs" "$RUNNER_TEMP/proof.log"
+          cp "$RUNNER_TEMP/ItWorksTest.php" "$PACKAGE_PATH/$test_file"
+          metadata="$MAGENTO_DIRECTORY/vendor/composer/installed.json"
+          cp "$metadata" "$RUNNER_TEMP/installed.json"
+          wrong_path="$RUNNER_TEMP/different-path"
+          mkdir -p "$wrong_path"
+          # PHP expands these variables; the shell must pass them literally.
+          # shellcheck disable=SC2016
+          php -r '
+            $file = $argv[1];
+            $metadata = json_decode(file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+            foreach ($metadata["packages"] as &$package) {
+              if ($package["name"] === "mage-os/magento2-demo-package") {
+                $package["dist"]["url"] = $argv[2];
+              }
+            }
+            file_put_contents($file, json_encode($metadata, JSON_THROW_ON_ERROR));
+          ' "$metadata" "$wrong_path"
+          if php install-extension/proof.php "$MAGENTO_DIRECTORY" "$source" > "$RUNNER_TEMP/proof.log" 2>&1; then
+            echo 'Proof accepted a different package path-dist URL' >&2
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/proof.log"
+          grep -F "path-dist URL $wrong_path does not resolve to staging" "$RUNNER_TEMP/proof.log"
+          cp "$RUNNER_TEMP/installed.json" "$metadata"

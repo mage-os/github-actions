@@ -1,0 +1,63 @@
+name: Install Extension
+description: Install the extension checkout and verify its files and Magento registration.
+inputs:
+  magento_directory:
+    description: Magento project directory (setup-magento path output).
+    required: true
+  source_folder:
+    description: Extension checkout directory.
+    default: ${{ github.workspace }}
+  composer_auth:
+    description: Composer auth.json contents passed as COMPOSER_AUTH.
+    default: ''
+  advisory_ignore_ids:
+    description: Space-separated advisory IDs to ignore for this Magento release.
+    default: ''
+outputs:
+  package_path:
+    description: Absolute installed package directory.
+    value: ${{ steps.proof.outputs.package_path }}
+  module_name:
+    description: Registered module name (comma-separated for multi-module packages), or empty.
+    value: ${{ steps.proof.outputs.module_name }}
+runs:
+  using: composite
+  steps:
+    - name: Install checkout through a canonical path repository
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        MAGENTO_DIRECTORY: ${{ inputs.magento_directory }}
+        SOURCE_FOLDER: ${{ inputs.source_folder }}
+        COMPOSER_AUTH: ${{ inputs.composer_auth }}
+        ADVISORY_IGNORE_IDS: ${{ inputs.advisory_ignore_ids }}
+      run: |
+        set -euo pipefail
+        php -r 'if (PHP_VERSION_ID < 80100) { fwrite(STDERR, "::error::install-extension requires PHP 8.1 or newer.\n"); exit(1); }'
+        requirement=$(php "$ACTION_PATH/prepare.php")
+        cd "$MAGENTO_DIRECTORY"
+        composer require "$requirement" --no-update --no-interaction
+        if [[ -n "$ADVISORY_IGNORE_IDS" ]]; then
+          read -r -a ids <<< "$ADVISORY_IGNORE_IDS"
+          if composer config --no-interaction policy.advisories.ignore-id "${ids[@]}" >/dev/null 2>&1; then
+            echo 'Ignoring advisories via policy.advisories.ignore-id'
+          elif composer config --no-interaction audit.ignore "${ids[@]}" >/dev/null 2>&1; then
+            echo 'Ignoring advisories via audit.ignore'
+          else
+            echo 'This Composer version does not block advisory-affected versions; nothing to do'
+          fi
+        fi
+        composer install --no-interaction --no-progress
+    - name: Prove installed files and module registration match the checkout
+      id: proof
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        MAGENTO_DIRECTORY: ${{ inputs.magento_directory }}
+        SOURCE_FOLDER: ${{ inputs.source_folder }}
+      run: |
+        set -euo pipefail
+        php "$ACTION_PATH/proof.php" "$MAGENTO_DIRECTORY" "$SOURCE_FOLDER"
+branding:
+  icon: package
+  color: green
