@@ -1,0 +1,269 @@
+name: PHPStan Test
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths:
+      - "phpstan/**"
+      - "_test/demo-package/**"
+      - "_test/phpstan-*/**"
+      - ".github/workflows/_internal-phpstan.yaml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "phpstan/**"
+      - "_test/demo-package/**"
+      - "_test/phpstan-*/**"
+      - ".github/workflows/_internal-phpstan.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  phpstan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./supported-version
+        id: advisories
+        with:
+          kind: custom
+          custom_versions: magento/project-community-edition:2.4.7-p4
+          include_services: 'false'
+
+      - uses: ./setup-magento
+        id: magento
+        with:
+          mode: extension
+          php-version: '8.3'
+          tools: composer:v2
+          magento_version: magento/project-community-edition:2.4.7-p4
+
+      - name: Ignore advisories pinned to this Magento release
+        if: ${{ fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds != '' }}
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          ADVISORY_IDS: ${{ fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds }}
+        run: |
+          set -euo pipefail
+          read -r -a ids <<< "$ADVISORY_IDS"
+          if composer config --no-interaction policy.advisories.ignore-id "${ids[@]}" >/dev/null 2>&1; then
+            echo "Configured release advisory exceptions"
+          elif composer config --no-interaction audit.ignore "${ids[@]}" >/dev/null 2>&1; then
+            echo "Configured release advisory exceptions with audit.ignore"
+          else
+            echo "Composer does not support advisory blocking configuration"
+          fi
+
+      - name: Install demo extension into Magento
+        working-directory: ${{ steps.magento.outputs.path }}
+        run: |
+          set -euo pipefail
+          composer config repositories.local path "${GITHUB_WORKSPACE}/_test/demo-package"
+          composer require 'mage-os/magento2-demo-package:@dev' --no-update --no-interaction
+          composer install --no-interaction --no-progress
+          sha256sum composer.json composer.lock > "${RUNNER_TEMP}/phpstan-project.sha256"
+          for candidate in phpstan.neon phpstan.neon.dist phpstan.dist.neon; do
+            test ! -f "${GITHUB_WORKSPACE}/_test/demo-package/${candidate}"
+          done
+
+      - name: Analyse demo package with action defaults
+        id: default
+        uses: ./phpstan
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          source_folder: _test/demo-package
+
+      - name: Detect deliberate type error with level override
+        id: type-error
+        continue-on-error: true
+        uses: ./phpstan
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          source_folder: _test/phpstan-error
+          level: '3'
+
+      - name: Use repository config paths and lookup priority
+        id: configured
+        uses: ./phpstan
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          source_folder: _test/phpstan-config
+          phpstan_version: '^2.1'
+
+      - name: Verify repository config level using CLI path override
+        id: configured-error
+        continue-on-error: true
+        uses: ./phpstan
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          source_folder: _test/phpstan-config
+          args: --error-format=raw ${{ github.workspace }}/_test/phpstan-config/TypeError.php
+
+      - name: Remove primary config to test distribution priority
+        run: mv _test/phpstan-config/phpstan.neon "${RUNNER_TEMP}/primary-phpstan.neon"
+
+      - name: Prefer phpstan.neon.dist over phpstan.dist.neon
+        id: neon-dist
+        continue-on-error: true
+        uses: ./phpstan
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          source_folder: _test/phpstan-config
+          args: --error-format=raw
+
+      - name: Remove second config to test final candidate
+        run: mv _test/phpstan-config/phpstan.neon.dist "${RUNNER_TEMP}/secondary-phpstan.neon"
+
+      - name: Use phpstan.dist.neon as final candidate
+        id: dist-neon
+        continue-on-error: true
+        uses: ./phpstan
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          source_folder: _test/phpstan-config
+          args: --error-format=raw
+
+      - name: Assert findings, config priority and unchanged Magento dependencies
+        if: always()
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          DEFAULT_OUTCOME: ${{ steps.default.outcome }}
+          DEFAULT_LOG: ${{ steps.default.outputs.log_file }}
+          DEFAULT_CONFIGURATION: ${{ steps.default.outputs.configuration }}
+          ERROR_OUTCOME: ${{ steps.type-error.outcome }}
+          CONFIG_OUTCOME: ${{ steps.configured.outcome }}
+          CONFIG_ERROR_OUTCOME: ${{ steps.configured-error.outcome }}
+          NEON_DIST_OUTCOME: ${{ steps.neon-dist.outcome }}
+          DIST_NEON_OUTCOME: ${{ steps.dist-neon.outcome }}
+          ERROR_LOG: ${{ steps.type-error.outputs.log_file }}
+          CONFIG_LOG: ${{ steps.configured.outputs.log_file }}
+          CONFIG_ERROR_LOG: ${{ steps.configured-error.outputs.log_file }}
+          NEON_DIST_LOG: ${{ steps.neon-dist.outputs.log_file }}
+          DIST_NEON_LOG: ${{ steps.dist-neon.outputs.log_file }}
+        run: |
+          set -euo pipefail
+          test "$DEFAULT_OUTCOME" = success
+          test "$ERROR_OUTCOME" = failure
+          test "$CONFIG_OUTCOME" = success
+          test "$CONFIG_ERROR_OUTCOME" = failure
+          test "$NEON_DIST_OUTCOME" = failure
+          test "$DIST_NEON_OUTCOME" = failure
+          grep -Fx "PHPStan configuration: action default (level 1) at ${DEFAULT_CONFIGURATION}" "$DEFAULT_LOG"
+          grep -F '::error ' "$ERROR_LOG"
+          grep -F 'should return int but returns string' "$ERROR_LOG"
+          grep -F '_test/phpstan-error/TypeError.php' "$ERROR_LOG"
+          grep -Fx "PHPStan configuration: ${GITHUB_WORKSPACE}/_test/phpstan-config/phpstan.neon" "$CONFIG_LOG"
+          grep -Fx 'PHPStan constraint: ^2.1' "$CONFIG_LOG"
+          grep -E '^PHPStan installed version: PHPStan - PHP Static Analysis Tool 2\.[0-9]+\.[0-9]+' "$CONFIG_LOG"
+          grep -F 'should return int but returns string' "$CONFIG_ERROR_LOG"
+          grep -F '_test/phpstan-config/TypeError.php' "$CONFIG_ERROR_LOG"
+          grep -Fx "PHPStan configuration: ${GITHUB_WORKSPACE}/_test/phpstan-config/phpstan.neon.dist" "$NEON_DIST_LOG"
+          grep -F 'should return int but returns string' "$NEON_DIST_LOG"
+          grep -F '_test/phpstan-config/TypeError.php' "$NEON_DIST_LOG"
+          grep -Fx "PHPStan configuration: ${GITHUB_WORKSPACE}/_test/phpstan-config/phpstan.dist.neon" "$DIST_NEON_LOG"
+          grep -F 'should return int but returns string' "$DIST_NEON_LOG"
+          grep -F '_test/phpstan-config/DistributionError.php' "$DIST_NEON_LOG"
+          sha256sum --check "${RUNNER_TEMP}/phpstan-project.sha256"
+
+  workspace-layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: .actions
+          sparse-checkout: |
+            phpstan
+            setup-magento
+            supported-version
+            _test/demo-package
+
+      - name: Put demo extension at workspace root
+        run: |
+          set -euo pipefail
+          cp -a .actions/_test/demo-package/. "$GITHUB_WORKSPACE/"
+          mv .actions/_test "${RUNNER_TEMP}/layout-fixtures"
+
+      - uses: ./.actions/supported-version
+        id: advisories
+        with:
+          kind: custom
+          custom_versions: magento/project-community-edition:2.4.7-p4
+          include_services: 'false'
+
+      - uses: ./.actions/setup-magento
+        id: magento
+        with:
+          mode: extension
+          php-version: '8.3'
+          tools: composer:v2
+          magento_version: magento/project-community-edition:2.4.7-p4
+
+      - name: Ignore advisories pinned to this Magento release
+        if: ${{ fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds != '' }}
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          ADVISORY_IDS: ${{ fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds }}
+        run: |
+          set -euo pipefail
+          read -r -a ids <<< "$ADVISORY_IDS"
+          if composer config --no-interaction policy.advisories.ignore-id "${ids[@]}" >/dev/null 2>&1; then
+            echo "Configured release advisory exceptions"
+          elif composer config --no-interaction audit.ignore "${ids[@]}" >/dev/null 2>&1; then
+            echo "Configured release advisory exceptions with audit.ignore"
+          else
+            echo "Composer does not support advisory blocking configuration"
+          fi
+
+      - name: Install workspace extension into nested Magento root
+        working-directory: ${{ steps.magento.outputs.path }}
+        run: |
+          set -euo pipefail
+          composer config repositories.local path "$GITHUB_WORKSPACE"
+          composer require 'mage-os/magento2-demo-package:@dev' --no-update --no-interaction
+          composer install --no-interaction --no-progress
+          sha256sum composer.json composer.lock > "${RUNNER_TEMP}/layout-project.sha256"
+
+      - name: Analyse workspace using default source_folder
+        id: workspace
+        timeout-minutes: 5
+        uses: ./.actions/phpstan
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+
+      - name: Assert workspace layout and analysis success
+        if: always()
+        env:
+          OUTCOME: ${{ steps.workspace.outcome }}
+          LOG_FILE: ${{ steps.workspace.outputs.log_file }}
+          CONFIGURATION: ${{ steps.workspace.outputs.configuration }}
+          MAGENTO_ROOT: ${{ steps.magento.outputs.path }}
+        run: |
+          set -euo pipefail
+          test "$MAGENTO_ROOT" = "${GITHUB_WORKSPACE}/_ghamagento"
+          test -f "${GITHUB_WORKSPACE}/registration.php"
+          test -f "${GITHUB_WORKSPACE}/composer.json"
+          test "$OUTCOME" = success
+          grep -Fx "PHPStan configuration: action default (level 1) at ${CONFIGURATION}" "$LOG_FILE"
+          cat "$CONFIGURATION"
+          paths=$(sed -n '/^    paths:$/,/^    excludePaths:$/ { /^        - /p; }' "$CONFIGURATION")
+          test -n "$paths"
+          while IFS= read -r line; do
+            path=${line#*\'}
+            path=${path%\'}
+            if [[ "$MAGENTO_ROOT" == "$path" || "$MAGENTO_ROOT" == "$path/"* || "$path" == "$MAGENTO_ROOT/"* ]]; then
+              echo "::error::Generated PHPStan paths would traverse Magento: ${path}"
+              exit 1
+            fi
+          done <<< "$paths"
+          cd "$MAGENTO_ROOT"
+          sha256sum --check "${RUNNER_TEMP}/layout-project.sha256"
