@@ -1,0 +1,249 @@
+name: Setup DI Compile Test
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - 'setup-di-compile/**'
+      - 'setup-magento/**'
+      - 'supported-version/**'
+      - '_test/demo-package/**'
+      - '_test/setup-di-compile-*/**'
+      - '.github/workflows/_internal-setup-di-compile.yaml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'setup-di-compile/**'
+      - 'setup-magento/**'
+      - 'supported-version/**'
+      - '_test/demo-package/**'
+      - '_test/setup-di-compile-*/**'
+      - '.github/workflows/_internal-setup-di-compile.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: setup-di-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extension-without-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./setup-magento
+        id: magento
+        with:
+          mode: extension
+          php-version: '8.3'
+          tools: composer:v2
+          magento_version: magento/project-community-edition:2.4.7-p4
+
+      - uses: ./supported-version
+        id: advisories
+        with:
+          kind: custom
+          custom_versions: magento/project-community-edition:2.4.7-p4
+
+      - name: Ignore advisories that this version cannot resolve
+        if: fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds != ''
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          ADVISORY_IDS: ${{ fromJSON(steps.advisories.outputs.matrix).include[0].advisoryIgnoreIds }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r -a ids <<< "$ADVISORY_IDS"
+          if composer config --no-interaction policy.advisories.ignore-id "${ids[@]}" >/dev/null 2>&1; then
+            echo "Configured advisory exemptions via policy.advisories.ignore-id"
+          elif composer config --no-interaction audit.ignore "${ids[@]}" >/dev/null 2>&1; then
+            echo "Configured advisory exemptions via audit.ignore"
+          else
+            echo "This Composer version does not block advisory-affected versions"
+          fi
+
+      - name: Verify static deployment regressions
+        run: node --test setup-di-compile/test/deploy.mjs
+
+      - name: Install demo extension
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          COMPOSER_MIRROR_PATH_REPOS: 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer config repositories.local path ../_test/demo-package
+          composer require 'mage-os/magento2-demo-package:@dev' --no-update
+          composer install --no-interaction --no-progress
+          test ! -L vendor/mage-os/magento2-demo-package
+          test -f vendor/mage-os/magento2-demo-package/registration.php
+          test ! -f app/etc/env.php
+          test ! -d generated/code
+          test ! -d pub/static/frontend
+
+      - name: Compile and deploy without a database
+        uses: ./setup-di-compile
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          static_content_deploy: 'true'
+          static_content_locales: 'en_US de_DE'
+
+      - name: Assert generated artifacts and enabled extension
+        working-directory: ${{ steps.magento.outputs.path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d generated/code
+          test -d pub/static/frontend
+          test -f pub/static/frontend/Magento/luma/en_US/css/styles-m.css
+          test -f pub/static/frontend/Magento/luma/de_DE/css/styles-m.css
+          php bin/magento module:status --enabled | grep -Fx 'Graycore_DemoPackage'
+
+      - name: Assert dumped scopes and themes stay byte-identical
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          ACTION_PATH: ${{ github.workspace }}/setup-di-compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          dumped_root="$(mktemp -d)"
+          export DUMPED_ROOT="$dumped_root"
+          mkdir -p "$dumped_root/app/etc"
+          php <<'PHP'
+          <?php
+          $config = require 'app/etc/config.php';
+          $config['scopes']['websites']['base']['name'] = 'Committed Dump Website';
+          $config['themes']['frontend/Magento/luma']['theme_title'] = 'Committed Dump Theme';
+          file_put_contents(getenv('DUMPED_ROOT') . '/app/etc/config.php',
+              "<?php\n// Committed app:config:dump scopes themes fixture.\nreturn " . var_export($config, true) . ";\n");
+          PHP
+          cp "$dumped_root/app/etc/config.php" "$dumped_root/config.before.php"
+          php "$ACTION_PATH/static-content-config.php" "$dumped_root" > dumped-config.log
+          cat dumped-config.log
+          grep -Fx 'Static deployment: scopes and themes already configured; leaving config.php unchanged.' dumped-config.log
+          cmp "$dumped_root/config.before.php" "$dumped_root/app/etc/config.php"
+
+      - name: Snapshot before invalid jobs
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          ACTION_PATH: ${{ github.workspace }}/setup-di-compile
+        shell: bash
+        run: bash "$ACTION_PATH/test/snapshot.sh" > "$RUNNER_TEMP/static-jobs.before"
+
+      - name: Invalid jobs must fail
+        id: invalid_jobs
+        continue-on-error: true
+        uses: ./setup-di-compile
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          static_content_deploy: 'true'
+          static_content_jobs: '33'
+
+      - name: Assert invalid jobs preserved static files and config
+        if: always() && steps.invalid_jobs.outcome != 'skipped'
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          INVALID_OUTCOME: ${{ steps.invalid_jobs.outcome }}
+          ACTION_PATH: ${{ github.workspace }}/setup-di-compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INVALID_OUTCOME" = failure
+          bash "$ACTION_PATH/test/snapshot.sh" > "$RUNNER_TEMP/static-jobs.after"
+          cmp "$RUNNER_TEMP/static-jobs.before" "$RUNNER_TEMP/static-jobs.after"
+
+      - name: Snapshot before invalid locales
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          ACTION_PATH: ${{ github.workspace }}/setup-di-compile
+        shell: bash
+        run: bash "$ACTION_PATH/test/snapshot.sh" > "$RUNNER_TEMP/static-locales.before"
+
+      - name: Invalid locales must fail
+        id: invalid_locales
+        continue-on-error: true
+        uses: ./setup-di-compile
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+          static_content_deploy: 'true'
+          static_content_locales: '--help'
+
+      - name: Assert invalid locales preserved static files and config
+        if: always() && steps.invalid_locales.outcome != 'skipped'
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          INVALID_OUTCOME: ${{ steps.invalid_locales.outcome }}
+          ACTION_PATH: ${{ github.workspace }}/setup-di-compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INVALID_OUTCOME" = failure
+          bash "$ACTION_PATH/test/snapshot.sh" > "$RUNNER_TEMP/static-locales.after"
+          cmp "$RUNNER_TEMP/static-locales.before" "$RUNNER_TEMP/static-locales.after"
+
+      - name: Add broken DI fixture
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          FIXTURE_PATH: ${{ github.workspace }}/_test/setup-di-compile-broken-di
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/code/MageOs
+          cp -R "$FIXTURE_PATH" app/code/MageOs/BrokenDi
+          php bin/magento module:enable --all
+          php bin/magento module:status --enabled | grep -Fx 'MageOs_BrokenDi'
+
+      - name: Snapshot before broken DI compilation
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          ACTION_PATH: ${{ github.workspace }}/setup-di-compile
+        shell: bash
+        run: bash "$ACTION_PATH/test/snapshot.sh" > "$RUNNER_TEMP/static-broken.before"
+
+      - name: Compile broken DI must fail
+        id: broken
+        continue-on-error: true
+        uses: ./setup-di-compile
+        with:
+          magento_directory: ${{ steps.magento.outputs.path }}
+
+      - name: Assert failure comes from broken DI
+        if: always() && steps.broken.outcome != 'skipped'
+        working-directory: ${{ steps.magento.outputs.path }}
+        env:
+          COMPILE_OUTCOME: ${{ steps.broken.outcome }}
+          ACTION_PATH: ${{ github.workspace }}/setup-di-compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$COMPILE_OUTCOME" = 'failure'
+          bash "$ACTION_PATH/test/snapshot.sh" > "$RUNNER_TEMP/static-broken.after"
+          cmp "$RUNNER_TEMP/static-broken.before" "$RUNNER_TEMP/static-broken.after"
+          if php bin/magento setup:di:compile > broken-di.log 2>&1; then
+            cat broken-di.log
+            echo 'Broken DI unexpectedly compiled successfully' >&2
+            exit 1
+          fi
+          cat broken-di.log
+          grep -F 'MageOs\BrokenDi\Model\MissingImplementation' broken-di.log
+
+      - name: Assert no database was configured
+        if: always() && steps.magento.outcome == 'success'
+        working-directory: ${{ steps.magento.outputs.path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          php <<'PHP'
+          <?php
+          $config = is_file('app/etc/env.php') ? require 'app/etc/env.php' : [];
+          if (array_key_exists('db', $config) || array_key_exists('install', $config)) {
+              fwrite(STDERR, "Unexpected database/install configuration\n");
+              exit(1);
+          }
+          PHP
