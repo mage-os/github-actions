@@ -1,0 +1,6 @@
+{
+  "name": "mage-os/static-check-multiple",
+  "description": "Multiple module fixture",
+  "type": "magento2-module",
+  "license": "MIT"
+}

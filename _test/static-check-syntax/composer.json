@@ -1,0 +1,6 @@
+{
+  "name": "mage-os/static-check-syntax",
+  "description": "Static check fixture",
+  "type": "library",
+  "license": "MIT"
+}
