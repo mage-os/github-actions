@@ -154,22 +154,31 @@ const buyer = {
  * Watches the form's own reloads so a step can wait for the page to stop
  * rebuilding itself before it touches the result.
  *
- * Counting requests rather than awaiting one named response, because a single
+ * Tracking requests rather than awaiting one named response, because a single
  * action can trigger more than one -- filling the address fires a reload on
  * change, and the click that follows fires another -- and awaiting "the next
  * one" then returns on the wrong reload and reads a half-built form.
+ *
+ * Tracked by identity, in a set, and never by a count. A count that is reset
+ * while a request is in flight is decremented by that request when it lands,
+ * and then reads 0 while the next one is still running. That is exactly what
+ * flaked this spec: the page load starts a loadBlock/items request, restart()
+ * used to zero the count under it, and its completion then cancelled out the
+ * new-customer click's loadBlock/data reload. settled() returned with that
+ * reload 100ms from landing, "Add Products" was clicked, and the reload's
+ * response re-rendered the form over the search grid it had just opened.
+ * Measured in run 49350076099 (4.2.0); the same failure as on 4.0.0.
  */
 function formReloads(page: Page) {
     const isReload = (request: Request) => /order_create\/(loadBlock|addProducts)/i.test(request.url());
-    let pending = 0;
+    const inFlight = new Set<Request>();
     let lastFinished = Date.now();
 
     page.on('request', (request) => {
-        if (isReload(request)) pending += 1;
+        if (isReload(request)) inFlight.add(request);
     });
     const finish = (request: Request) => {
-        if (isReload(request)) {
-            pending = Math.max(0, pending - 1);
+        if (inFlight.delete(request)) {
             lastFinished = Date.now();
         }
     };
@@ -177,9 +186,12 @@ function formReloads(page: Page) {
     page.on('requestfailed', finish);
 
     return {
-        /** Resets the clock, for the first wait after a full page load. */
+        /**
+         * Restarts the quiet period, for the first wait after a full page
+         * load. Only the clock: a request already in flight is still in
+         * flight, and forgetting it is the bug described above.
+         */
         restart(): void {
-            pending = 0;
             lastFinished = Date.now();
         },
 
@@ -190,7 +202,7 @@ function formReloads(page: Page) {
          */
         async settled(quietFor = 1_000): Promise<void> {
             await expect
-                .poll(() => pending === 0 && Date.now() - lastFinished > quietFor, {
+                .poll(() => inFlight.size === 0 && Date.now() - lastFinished > quietFor, {
                     message: 'the order form should stop reloading itself',
                     timeout: 120_000,
                     intervals: [200],
