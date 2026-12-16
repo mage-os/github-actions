@@ -1,0 +1,130 @@
+name: "PHPStan"
+author: "Mage-OS"
+description: "Run PHPStan on an extension using an installed Magento project's autoloader."
+
+inputs:
+  magento_directory:
+    required: true
+    description: "Magento root with the extension installed and vendor/autoload.php present."
+  source_folder:
+    required: false
+    default: ${{ github.workspace }}
+    description: "The extension checkout to analyse; relative to GITHUB_WORKSPACE."
+  level:
+    required: false
+    default: ""
+    description: "Override the config's level (0-10 or max); empty uses the config's level."
+  phpstan_version:
+    required: false
+    default: ""
+    description: "Composer constraint; empty uses the extension's require-dev, then require constraint, falling back to ^2.0."
+  args:
+    required: false
+    default: ""
+    description: "Additional whitespace-separated CLI arguments, appended after action flags."
+
+outputs:
+  log_file:
+    description: "PHPStan output and configuration-selection log under RUNNER_TEMP."
+    value: ${{ steps.tools.outputs.log_file }}
+
+  configuration:
+    description: "Selected configuration file path, including the generated default config."
+    value: ${{ steps.analyse.outputs.configuration }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate inputs and prepare isolated PHPStan tools
+      id: tools
+      shell: bash
+      env:
+        PHPSTAN_VERSION: ${{ inputs.phpstan_version }}
+        PHPSTAN_LEVEL: ${{ inputs.level }}
+        MAGENTO_DIRECTORY: ${{ inputs.magento_directory }}
+        SOURCE_FOLDER: ${{ inputs.source_folder }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$PHPSTAN_LEVEL" && ! "$PHPSTAN_LEVEL" =~ ^([0-9]|10|max)$ ]]; then
+          echo "::error::Invalid PHPStan level: use 0-10 or max."
+          exit 1
+        fi
+        cd "$GITHUB_WORKSPACE"
+        if [[ ! -f "${MAGENTO_DIRECTORY}/vendor/autoload.php" ]]; then
+          error_directory=${MAGENTO_DIRECTORY//'%'/'%25'}
+          error_directory=${error_directory//$'\r'/'%0D'}
+          error_directory=${error_directory//$'\n'/'%0A'}
+          echo "::error::Missing vendor/autoload.php in Magento directory: ${error_directory}. Install Magento and the extension first."
+          exit 1
+        fi
+        magento_root=$(cd "$MAGENTO_DIRECTORY" && pwd -P)
+        extension_root=$(cd "$SOURCE_FOLDER" && pwd -P)
+        constraint=$(php "${GITHUB_ACTION_PATH}/version.php" "$extension_root" "$PHPSTAN_VERSION")
+        key=$(printf '%s' "$constraint" | sha256sum)
+        key=${key%% *}
+        tool_directory="${RUNNER_TEMP}/mageos-phpstan-${key}"
+        mkdir -p "$tool_directory"
+        if [[ ! -f "${tool_directory}/vendor/bin/phpstan" || ! -f "${tool_directory}/vendor/bitexpert/phpstan-magento/extension.neon" ]]; then
+          printf '%s\n' '{"config":{"allow-plugins":false}}' > "${tool_directory}/composer.json"
+          composer require --working-dir="$tool_directory" --no-interaction --no-progress --no-plugins --no-scripts \
+            "phpstan/phpstan:${constraint}" "bitexpert/phpstan-magento"
+        fi
+        echo "PHPStan constraint: ${constraint}; tools: ${tool_directory}"
+        {
+          echo "constraint=${constraint}"
+          echo "directory=${tool_directory}"
+          echo "magento_root=${magento_root}"
+          echo "extension_root=${extension_root}"
+          echo "log_file=$(mktemp "${RUNNER_TEMP}/mageos-phpstan-log.XXXXXX")"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Analyse extension
+      id: analyse
+      shell: bash
+      env:
+        MAGENTO_ROOT: ${{ steps.tools.outputs.magento_root }}
+        EXTENSION_ROOT: ${{ steps.tools.outputs.extension_root }}
+        PHPSTAN_LEVEL: ${{ inputs.level }}
+        PHPSTAN_ARGS: ${{ inputs.args }}
+        TOOL_DIRECTORY: ${{ steps.tools.outputs.directory }}
+        LOG_FILE: ${{ steps.tools.outputs.log_file }}
+        PHPSTAN_CONSTRAINT: ${{ steps.tools.outputs.constraint }}
+      run: |
+        set -euo pipefail
+        configuration=""
+        for candidate in phpstan.neon phpstan.neon.dist phpstan.dist.neon; do
+          if [ -f "${EXTENSION_ROOT}/${candidate}" ]; then
+            configuration="${EXTENSION_ROOT}/${candidate}"
+            break
+          fi
+        done
+        if [ -z "$configuration" ]; then
+          configuration="${TOOL_DIRECTORY}/phpstan.neon"
+          php "${GITHUB_ACTION_PATH}/default-config.php" \
+            "$EXTENSION_ROOT" "$MAGENTO_ROOT" "$TOOL_DIRECTORY" > "$configuration"
+          label="PHPStan configuration: action default (level 1) at ${configuration}"
+        else
+          label="PHPStan configuration: ${configuration}"
+        fi
+        echo "configuration=${configuration}" >> "$GITHUB_OUTPUT"
+        echo "$label" | tee "$LOG_FILE"
+        echo "PHPStan constraint: ${PHPSTAN_CONSTRAINT}" | tee -a "$LOG_FILE"
+        version=$("${TOOL_DIRECTORY}/vendor/bin/phpstan" --version --no-ansi)
+        echo "PHPStan installed version: ${version}" | tee -a "$LOG_FILE"
+        flags=()
+        if [ -n "$PHPSTAN_LEVEL" ]; then
+          flags+=("--level=${PHPSTAN_LEVEL}")
+        fi
+        extra_args=()
+        read -r -a extra_args <<< "${PHPSTAN_ARGS//$'\n'/ }"
+        cd "$MAGENTO_ROOT"
+        set +e
+        "${TOOL_DIRECTORY}/vendor/bin/phpstan" analyse "${flags[@]}" \
+          --configuration="$configuration" --autoload-file="${MAGENTO_ROOT}/vendor/autoload.php" \
+          --no-progress --error-format=github --memory-limit=-1 "${extra_args[@]}" 2>&1 | tee -a "$LOG_FILE"
+        result=${PIPESTATUS[0]}
+        exit "$result"
+
+branding:
+  icon: "code"
+  color: "green"
