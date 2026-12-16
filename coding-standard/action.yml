@@ -37,6 +37,16 @@ inputs:
     default: ""
     description: "Composer authentication credentials (contents of auth.json as a JSON string)"
 
+  changed_files_only:
+    required: false
+    default: 'false'
+    description: "Check only added, copied, modified or renamed PHP/PHTML files in the event diff."
+
+  base_ref:
+    required: false
+    default: ''
+    description: "Override the event base with a Git ref or commit, comparing base_ref..HEAD. Used only with changed_files_only."
+
 runs:
   using: composite
   steps:
@@ -46,9 +56,9 @@ runs:
       working-directory: ${{ inputs.path }}
       run: |
         if [ -d "vendor/magento/magento-coding-standard" ] || [ -d "vendor/mage-os/magento-coding-standard" ]; then
-          echo "installed=true" >> $GITHUB_OUTPUT
+          echo "installed=true" >> "$GITHUB_OUTPUT"
         else
-          echo "installed=false" >> $GITHUB_OUTPUT
+          echo "installed=false" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Resolve where the Coding Standard lives
@@ -59,7 +69,7 @@ runs:
         PROJECT_PATH: ${{ inputs.path }}
       run: |
         if [ "${INSTALLED}" == "true" ]; then
-          echo "path=$(cd "${PROJECT_PATH}" && pwd)" >> $GITHUB_OUTPUT
+          echo "path=$(cd "${PROJECT_PATH}" && pwd)" >> "$GITHUB_OUTPUT"
         else
           # Beside the code under test, not inside it. phpcs reads files
           # statically and never autoloads the project, so it has no reason to
@@ -149,18 +159,36 @@ runs:
         SEVERITY: ${{ inputs.severity }}
         WARNING_SEVERITY: ${{ inputs.warning_severity }}
         ERROR_SEVERITY: ${{ inputs.error_severity }}
+        CHANGED_FILES_ONLY: ${{ inputs.changed_files_only }}
+        BASE_REF: ${{ inputs.base_ref }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
       run: |
+        set -euo pipefail
+        FILES=(.)
+        if [ "${CHANGED_FILES_ONLY}" = 'true' ]; then
+          # shellcheck source=coding-standard/changed-files.sh
+          source "$GITHUB_ACTION_PATH/changed-files.sh"
+          select_changed_files
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo 'No changed PHP/PHTML files under path; skipping PHPCS.'
+            exit 0
+          fi
+        fi
         FLAGS=()
         [ -n "${SEVERITY}" ] && FLAGS+=(--severity="${SEVERITY}") || true
         [ -n "${WARNING_SEVERITY}" ] && FLAGS+=(--warning-severity="${WARNING_SEVERITY}") || true
         [ -n "${ERROR_SEVERITY}" ] && FLAGS+=(--error-severity="${ERROR_SEVERITY}") || true
 
         if [ -f .phpcs.xml ] || [ -f phpcs.xml ] || [ -f .phpcs.xml.dist ] || [ -f phpcs.xml.dist ]; then
-          "${PHPCS}" "${FLAGS[@]}" .
+          "${PHPCS}" ${FLAGS[@]+"${FLAGS[@]}"} "${FILES[@]}"
         else
           # Quoted: unquoted, bash expands the pattern against the working
           # directory whenever a vendor directory is present.
-          "${PHPCS}" --standard=Magento2 --ignore='*vendor/*' "${FLAGS[@]}" .
+          "${PHPCS}" --standard=Magento2 --ignore='*vendor/*' ${FLAGS[@]+"${FLAGS[@]}"} "${FILES[@]}"
         fi
 
 branding:
