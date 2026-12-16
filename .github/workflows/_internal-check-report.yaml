@@ -1,0 +1,178 @@
+name: Check Report Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'check-report/**'
+      - '.github/workflows/_internal-check-report.yaml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'check-report/**'
+      - '.github/workflows/_internal-check-report.yaml'
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: check-report-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test check-report/test
+
+  matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: validate
+        run: echo 'Validation passed'
+      - id: unit
+        env:
+          PHP_VERSION: ${{ matrix.php }}
+        run: |
+          set -euo pipefail
+          if [[ "$PHP_VERSION" == '8.4' ]]; then
+            exit 1
+          fi
+      - id: compile
+        run: echo 'Compilation passed'
+      - name: Failure outside recorded checks
+        if: matrix.php == '8.3'
+        run: exit 1
+      - name: Record first upload
+        uses: ./check-report
+        if: always()
+        with:
+          mode: record
+          label: Magento 2.4.8-p3 / PHP ${{ matrix.php }}
+          steps: ${{ toJSON(steps) }}
+          checks: validate,unit,compile
+      - name: Replace recorded upload
+        uses: ./check-report
+        if: always()
+        with:
+          mode: record
+          label: Magento 2.4.8-p3 / PHP ${{ matrix.php }}
+          steps: ${{ toJSON(steps) }}
+          checks: validate,unit,compile
+
+  render:
+    needs: matrix
+    if: always()
+    continue-on-error: true
+    outputs:
+      result: ${{ steps.report.outputs.result }}
+      rows: ${{ steps.report.outputs.rows }}
+      missing_result: ${{ steps.missing.outputs.result }}
+      missing_rows: ${{ steps.missing.outputs.rows }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./check-report
+        id: report
+        with:
+          mode: render
+          expected: '2'
+      - name: Render with a missing expected row
+        uses: ./check-report
+        id: missing
+        if: always()
+        with:
+          mode: render
+          expected: '3'
+          fail_on: ''
+
+  assert:
+    needs: [tests, matrix, render]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Assert render job failed
+        env:
+          RENDER_RESULT: ${{ needs.render.outputs.result }}
+          RENDER_ROWS: ${{ needs.render.outputs.rows }}
+          MISSING_RESULT: ${{ needs.render.outputs.missing_result }}
+          MISSING_ROWS: ${{ needs.render.outputs.missing_rows }}
+          TEST_RESULT: ${{ needs.tests.result }}
+        run: |
+          set -euo pipefail
+          test "$TEST_RESULT" = success
+          test "$RENDER_RESULT" = failed
+          test "$RENDER_ROWS" = 2
+          test "$MISSING_RESULT" = failed
+          test "$MISSING_ROWS" = 2
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: check-report-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/check-report-assert
+      - name: Assert both rows and their outcomes
+        env:
+          RESULTS_DIRECTORY: ${{ runner.temp }}/check-report-assert
+        run: |
+          set -euo pipefail
+          summary="$RUNNER_TEMP/check-report-assert.md"
+          set +e
+          GITHUB_STEP_SUMMARY="$summary" node check-report/render.js
+          result=$?
+          set -e
+          test "$result" -eq 1
+          test "$(find "$RESULTS_DIRECTORY" -name '*.json' | wc -l)" -eq 2
+          grep -Fx '| Matrix cell | validate | unit | compile | job status |' "$summary"
+          grep -Fx '| Magento 2.4.8-p3 / PHP 8.3 | ✅ passed | ✅ passed | ✅ passed | ❌ failed |' "$summary"
+          grep -Fx '| Magento 2.4.8-p3 / PHP 8.4 | ✅ passed | ❌ failed | ⛔ blocked |  |' "$summary"
+      - name: Assert missing-results text and outputs
+        env:
+          RESULTS_DIRECTORY: ${{ runner.temp }}/check-report-assert
+          REPORT_EXPECTED: '3'
+          REPORT_FAIL_ON: ''
+        run: |
+          set -euo pipefail
+          summary="$RUNNER_TEMP/check-report-missing.md"
+          outputs="$RUNNER_TEMP/check-report-missing-outputs"
+          set +e
+          GITHUB_STEP_SUMMARY="$summary" GITHUB_OUTPUT="$outputs" node check-report/render.js
+          result=$?
+          set -e
+          test "$result" -eq 1
+          grep -Fx 'result=failed' "$outputs"
+          grep -Fx 'rows=2' "$outputs"
+          grep -Fx 'Missing results: 1 of 3 expected rows were not uploaded.' "$summary"

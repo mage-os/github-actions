@@ -25,6 +25,7 @@ Opinionated Github Actions and Workflows to make building, testing, and maintain
 
 | Action Name                                            | Description                                                                               |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| [Check Report](./check-report/README.md)               | A Github Action that aggregates matrix step outcomes into one run summary table           |
 | [Unit Test](./unit-test/README.md)                     | A Github Action that runs the Unit Tests a Magento Package                                |
 | [Fix Magento Install](./fix-magento-install/README.md) | A Github Action that fixes Magento before `composer install`                              |
 | [Cache Magento](./cache-magento/README.md)             | A Github Action that creates a composer cache for a Magento extension or store.           |

@@ -1,0 +1,95 @@
+name: Check Report
+description: Aggregate step outcomes across matrix jobs into one run summary
+
+inputs:
+  mode:
+    description: 'record in each matrix job, render in a final job'
+    required: true
+  label:
+    description: Unique matrix row label (required in record mode)
+    default: ''
+  steps:
+    description: 'Caller steps context as JSON: toJSON(steps) (record mode)'
+    default: '{}'
+  checks:
+    description: Comma-separated step ids in execution order; defaults to all ids in steps
+    default: ''
+  job_status:
+    description: Caller job status when recording; adds a job check for otherwise unrecorded failure or cancellation
+    default: ${{ job.status }}
+  fail_on:
+    description: Comma-separated outcomes or result statuses that fail render mode
+    default: failure,blocked,cancelled
+  expected:
+    description: Optional expected number of matrix rows; fewer uploaded rows fail render mode
+    default: ''
+
+outputs:
+  result:
+    description: Overall passed or failed status (render mode)
+    value: ${{ steps.render.outputs.result }}
+  rows:
+    description: Number of rendered matrix rows (render mode)
+    value: ${{ steps.render.outputs.rows }}
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare report directory
+      id: prepare
+      shell: bash
+      env:
+        REPORT_MODE: ${{ inputs.mode }}
+      run: |
+        set -euo pipefail
+        case "$REPORT_MODE" in
+          record|render) ;;
+          *) echo 'mode must be record or render' >&2; exit 1 ;;
+        esac
+        directory="$(mktemp -d "$RUNNER_TEMP/check-report.XXXXXX")"
+        echo "directory=$directory" >> "$GITHUB_OUTPUT"
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - name: Record step outcomes
+      id: record
+      if: inputs.mode == 'record'
+      shell: bash
+      env:
+        REPORT_LABEL: ${{ inputs.label }}
+        REPORT_STEPS: ${{ inputs.steps }}
+        REPORT_CHECKS: ${{ inputs.checks }}
+        REPORT_JOB_STATUS: ${{ inputs.job_status }}
+        RESULTS_DIRECTORY: ${{ steps.prepare.outputs.directory }}
+      run: node "$GITHUB_ACTION_PATH/record.js"
+    - name: Upload matrix row
+      if: inputs.mode == 'record'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.record.outputs.artifact_name }}
+        path: ${{ steps.prepare.outputs.directory }}/*.json
+        if-no-files-found: error
+        overwrite: true
+    - name: Download matrix rows
+      id: download
+      if: always() && inputs.mode == 'render' && steps.prepare.outcome == 'success'
+      uses: actions/download-artifact@v8
+      with:
+        pattern: check-report-*
+        merge-multiple: true
+        path: ${{ steps.prepare.outputs.directory }}
+    - name: Render matrix report
+      id: render
+      if: always() && inputs.mode == 'render' && steps.prepare.outcome == 'success'
+      shell: bash
+      env:
+        REPORT_FAIL_ON: ${{ inputs.fail_on }}
+        REPORT_EXPECTED: ${{ inputs.expected }}
+        REPORT_DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
+        RESULTS_DIRECTORY: ${{ steps.prepare.outputs.directory }}
+      run: node "$GITHUB_ACTION_PATH/render.js"
+
+branding:
+  icon: check-square
+  color: green
