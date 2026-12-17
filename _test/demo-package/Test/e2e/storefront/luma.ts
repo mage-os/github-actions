@@ -37,6 +37,37 @@ export const luma = {
     // unscoped, .product-item-info matches 2 elements for one result and 1
     // element for none.
     searchNoResults: '.message.notice',
+    // The numbers inside the results count: one for "10 Items", three for
+    // "Items 1-5 of 10". The total is always the last.
+    toolbarNumber: '.toolbar-number',
+    // A listed product's price, as a number rather than as text. Every price
+    // box carries the amount it rendered in data-price-amount, which spares a
+    // spec parsing currency; finalPrice is the one a shopper pays.
+    productItemPriceAmount: '[data-price-type="finalPrice"][data-price-amount]',
+
+    // Layered navigation, the filter sidebar of a category page. Each filter
+    // is a collapsible title over a list of links, and the title is the only
+    // thing that names it, so a spec finds a filter by its title's text.
+    filterOption: '#layered-filter-block .filter-options-item',
+    filterOptionTitle: '.filter-options-title',
+    filterOptionLink: '.filter-options-content a',
+    // The count Luma prints after each filter value: "5" followed by a
+    // visually hidden "items".
+    filterOptionCount: '.count',
+    // The filters already applied, each with its own remove link.
+    filterCurrentLabel: '.filter-current .item .filter-label',
+    filterCurrentRemove: '.filter-current .item .action.remove',
+
+    // The toolbar renders twice on a category page, above and below the
+    // listing, and Luma hides different parts of each with CSS: the sorter
+    // and the view modes above, the pager and the limiter below. Every one of
+    // these therefore resolves to two elements, one of them hidden, and is
+    // used through :visible.
+    sorterOptions: 'select.sorter-options:visible',
+    sorterDirection: 'a.sorter-action:visible',
+    modeList: 'a.mode-list:visible',
+    limiter: 'select.limiter-options:visible',
+    pagerNext: '.pages a.action.next:visible',
     // Luma's availability block. `.available` is the in-stock variant -- the
     // out-of-stock one is `.unavailable` -- so the selector matching at all
     // is the assertion, and a product the price index has not reached renders
@@ -59,6 +90,25 @@ export const luma = {
     cartSubtotal: '.cart-totals .totals.sub .price',
     cartShipping: '.cart-totals .totals.shipping .price',
     cartGrandTotal: '.cart-totals .grand .price',
+    // The discount row has no class of its own on the cart page --
+    // Magento_SalesRule's cart/totals/discount.html renders a bare
+    // tr.totals -- so it is found by the coupon label only it carries.
+    cartDiscount: '.cart-totals tr.totals:has(.discount.coupon) .price',
+    // Apply Discount Code. A collapsible that arrives closed, over a form
+    // whose button is type="button" and submits through the discountCode
+    // widget, so the button only works once that widget has loaded. The
+    // toggle is the collapsible's title, which is where mage/collapsible
+    // records whether it is open (aria-expanded).
+    couponToggle: '#block-discount [data-role="title"]',
+    couponInput: '#coupon_code',
+    couponApply: '#discount-coupon-form button.action.apply',
+    // The checkout sidebar's totals. Here the discount row does have its own
+    // class (summary/discount.html), unlike on the cart page.
+    summaryDiscount: '.opc-block-summary tr.totals.discount .price',
+    summaryShipping: '.opc-block-summary tr.totals.shipping .price',
+    summaryGrandTotal: '.opc-block-summary tr.grand.totals .price',
+    // The price beside a shipping method on the shipping step.
+    shippingMethodRow: '#checkout-shipping-method-load tr.row',
     proceedToCheckout: 'button[data-role="proceed-to-checkout"]',
     checkoutEmail: '#customer-email',
     shippingForm: '#co-shipping-form',

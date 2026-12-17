@@ -19,6 +19,7 @@ every change to it and runs this suite against the result.
 | `storefront/product-page.spec.ts` | yes | the product page's own details, and a cart whose arithmetic adds up |
 | `storefront/customer-account.spec.ts` | no | register -> signed in -> sign out -> sign in, and a refused credential |
 | `storefront/search.spec.ts` | yes | a sku read off a product page is found by full-text search, and an absent term is not |
+| `storefront/category-browsing.spec.ts` | yes | the price filter narrows a category and its count holds, name sort reverses, page two repeats nothing from page one, category and product urls are rewrites that resolve without a redirect |
 | `admin/login.spec.ts` | no | the admin sign-in form refuses a bad credential and accepts a good one |
 | `admin/product-grid.spec.ts` | yes | the product grid renders through Magento_Ui and filters server-side |
 | `admin/create-product.spec.ts` | no | admin form -> EAV save -> url rewrite -> indexers -> storefront -> quote |
