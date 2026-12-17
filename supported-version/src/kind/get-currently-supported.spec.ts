@@ -113,6 +113,17 @@ describe('getCurrentlySupportedVersions for magento-open-source', () => {
             'magento/project-community-edition:2.4.8-p5',
             'magento/project-community-edition:2.4.9',
         ]],
+        ['2028-05-31T00:00:00Z', 'Day of v2.4.8 EoL', [
+            'magento/project-community-edition:2.4.8-p5',
+            'magento/project-community-edition:2.4.9',
+        ]],
+        ['2028-06-01T00:00:00Z', 'Day after v2.4.8 EoL', [
+            'magento/project-community-edition:2.4.9',
+        ]],
+        ['2029-05-31T00:00:00Z', 'Day of v2.4.9 EoL', [
+            'magento/project-community-edition:2.4.9',
+        ]],
+        ['2029-06-01T00:00:00Z', 'Day after v2.4.9 EoL', []],
     ])(
         'supportedVersions for %s',
         (date, description ,result) => {
