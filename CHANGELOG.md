@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.1.2](https://github.com/mage-os/github-actions/compare/v2.1.1...v2.1.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **supported-version:** end Magento 2.4.7, 2.4.8 and 2.4.9 on Adobe's May 31 dates ([#418](https://github.com/mage-os/github-actions/issues/418)) ([51e454e](https://github.com/mage-os/github-actions/commit/51e454e2191d25257b7c6196d0c0ea84b5ffaa6b))
+
 ## [2.1.1](https://github.com/mage-os/github-actions/compare/v2.1.0...v2.1.1) (2026-12-14)
 
 
