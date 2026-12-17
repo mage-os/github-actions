@@ -963,7 +963,7 @@
         "nginx": "nginx:1.26",
         "os": "ubuntu-latest",
         "release": "2026-05-12T00:00:00+0000",
-        "eol": "2027-04-09T00:00:00+0000"
+        "eol": "2027-05-31T00:00:00+0000"
     },
     "magento/project-community-edition:2.4.8": {
         "magento": "magento/project-community-edition:2.4.8",
@@ -1047,7 +1047,7 @@
         "nginx": "nginx:1.26",
         "os": "ubuntu-latest",
         "release": "2026-05-12T00:00:00+0000",
-        "eol": "2028-04-09T00:00:00+0000"
+        "eol": "2028-05-31T00:00:00+0000"
     },
     "magento/project-community-edition:2.4.9": {
         "magento": "magento/project-community-edition:2.4.9",
@@ -1061,6 +1061,6 @@
         "nginx": "nginx:1.28",
         "os": "ubuntu-24.04",
         "release": "2026-05-12T00:00:00+0000",
-        "eol": "2029-05-12T00:00:00+0000"
+        "eol": "2029-05-31T00:00:00+0000"
     }
 }
