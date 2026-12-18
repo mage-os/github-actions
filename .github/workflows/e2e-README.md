@@ -41,12 +41,15 @@ artifact about to be tagged rather than whatever is already published.
 
 | Input             | Description                                                      | Required | Default                           |
 | ----------------- | ---------------------------------------------------------------- | -------- | --------------------------------- |
-| suite_repository  | The repository holding the test suite                            | false    | mage-os/github-actions            |
-| suite_ref         | The ref to check it out at                                       | false    | main                              |
-| test_directory    | The suite's directory, relative to the root of `suite_repository` | false    | _test/demo-package/Test/e2e       |
+| suite_repository  | The repository holding the test suite                            | false    | mage-os-lab/e2e-tests             |
+| suite_ref         | The ref to check it out at; use a tag                            | false    | v0.1.0                            |
+| test_directory    | The suite's directory, relative to the root of `suite_repository` | false    | .                                 |
 
-The defaults point at the suite this repository carries for its own canary. A
-caller with a suite of its own overrides all three.
+The defaults point at the Mage-OS suite,
+[mage-os-lab/e2e-tests](https://github.com/mage-os-lab/e2e-tests), at a pinned
+tag. A caller with a suite of its own overrides these and `fixture_profile`.
+Pin `suite_ref` to a tag: a branch lets a later merge to the suite change what
+an earlier run was gated on.
 
 ### How to run it
 
@@ -54,7 +57,7 @@ caller with a suite of its own overrides all three.
 | ------------------------ | ------------------------------------------------------------------ | -------- | -------------------- |
 | test_command             | The command to run, from `test_directory`                          | false    | `npx playwright test` |
 | node_version             | Node version for the runner                                        | false    | 22                   |
-| fixture_profile          | A performance-toolkit profile to seed, relative to the suite root. Empty skips seeding. | false | _test/demo-package/Test/e2e/fixtures/mageos-e2e.xml |
+| fixture_profile          | A performance-toolkit profile to seed, relative to the suite root. Empty skips seeding. | false | fixtures/mageos-e2e.xml |
 | timeout_minutes          | Job timeout                                                        | false    | 60                   |
 | artifact_name            | Name of the uploaded report artifact                               | false    | playwright-report    |
 | artifact_retention_days  | How long the report is kept                                        | false    | 30                   |
@@ -193,7 +196,7 @@ disable_admin_auth_modules: false
 test_command: "npx playwright test --project=storefront"
 ```
 
-An admin suite also **writes to the store**. The specs in this repository
+An admin suite also **writes to the store**. The Mage-OS suite's specs
 create a product, a category and a customer per run, the category is assigned a
 fixture product and appears in the storefront menu, and the admin grids
 remember their filters per admin user in the `ui_bookmark` table. All of that

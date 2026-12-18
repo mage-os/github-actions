@@ -6,7 +6,6 @@ on:
     branches:
     - main
     paths:
-    - "_test/demo-package/Test/e2e/**"
     - "warden/**"
     - "setup-magento/**"
     - ".github/workflows/_internal-e2e.yaml"
@@ -15,7 +14,6 @@ on:
     branches:
     - main
     paths:
-    - "_test/demo-package/Test/e2e/**"
     - "warden/**"
     - "setup-magento/**"
     - ".github/workflows/_internal-e2e.yaml"
@@ -40,7 +38,12 @@ jobs:
       # opens all have to agree, so they are derived from one place.
       TRAEFIK_DOMAIN: mageos.test
       TRAEFIK_SUBDOMAIN: app
-      E2E_DIRECTORY: actions/_test/demo-package/Test/e2e
+      # The suite lives in mage-os-lab/e2e-tests. Pinned to a tag, like the
+      # versions below: this workflow reports on the actions, so a change to
+      # the specs should not change what it says. Move the tag deliberately.
+      E2E_SUITE_REPOSITORY: mage-os-lab/e2e-tests
+      E2E_SUITE_REF: v0.1.0
+      E2E_DIRECTORY: suite
       # Pinned rather than taken from supported-version: this workflow reports
       # whether the action still serves a store, so a service bump elsewhere
       # should not change what it says. The release pipeline picks its own.
@@ -62,6 +65,14 @@ jobs:
     - uses: actions/checkout@v6
       with:
         path: actions
+        persist-credentials: false
+
+    - name: Check out the test suite
+      uses: actions/checkout@v6
+      with:
+        repository: ${{ env.E2E_SUITE_REPOSITORY }}
+        ref: ${{ env.E2E_SUITE_REF }}
+        path: ${{ env.E2E_DIRECTORY }}
         persist-credentials: false
 
     # mode: extension, like the other internal workflows: create-project

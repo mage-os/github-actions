@@ -74,21 +74,22 @@ on:
         default: true
         description: "Disable Magento_TwoFactorAuth and MageOS_PasskeyAuth so a suite can sign in to the admin; see the step for why there is no config flag. Set false for a storefront-only run."
 
-      # Where the suite comes from. The default is the suite this repository
-      # carries for its own canary; a caller with a suite of its own overrides
-      # both of these.
+      # Where the suite comes from. The default is the Mage-OS suite at a
+      # pinned tag; a caller with a suite of its own overrides all four.
+      # suite_ref should be a tag: a branch lets a later merge to the suite
+      # change what an earlier run was gated on.
       suite_repository:
         required: false
         type: string
-        default: "mage-os/github-actions"
+        default: "mage-os-lab/e2e-tests"
       suite_ref:
         required: false
         type: string
-        default: "main"
+        default: "v0.1.0"
       test_directory:
         required: false
         type: string
-        default: "_test/demo-package/Test/e2e"
+        default: "."
         description: "The suite's directory, relative to the root of suite_repository. Use \".\" for a suite at the root of its repository."
 
       # How to run it.
@@ -108,7 +109,7 @@ on:
       fixture_profile:
         required: false
         type: string
-        default: "_test/demo-package/Test/e2e/fixtures/mageos-e2e.xml"
+        default: "fixtures/mageos-e2e.xml"
         description: >
           A performance-toolkit profile, relative to the root of
           suite_repository, seeded before the tests run. Empty skips seeding --
