@@ -1,5 +1,9 @@
 # Setup Mage-OS in Warden
 
+> [!WARNING]
+> Moved to [mage-os/infrastructure/actions/warden/setup-environment](https://github.com/mage-os/infrastructure/tree/main/actions/warden/setup-environment).
+> Use `mage-os/infrastructure/actions/warden/setup-environment@main`. This copy will be removed in a future major release.
+
 Brings up a full Mage-OS service stack on the runner using
 [Warden](https://github.com/wardenenv/warden), and optionally installs Magento
 into it.
