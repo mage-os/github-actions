@@ -1,3 +1,5 @@
+# DEPRECATED: moved to mage-os/infrastructure/.github/workflows/full-integration-tests.yml@main.
+# This copy is no longer updated and will be removed in a future major release.
 ## Workflow is only for Magento 2 Main repo - app/code and dev/tests/integration are supported only
 ## 3rd party modules are not supported yet
 name: Integration Tests - Full Test Suite

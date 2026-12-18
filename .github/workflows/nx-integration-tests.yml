@@ -1,3 +1,5 @@
+# DEPRECATED: moved to mage-os/infrastructure/.github/workflows/nx-integration-tests.yml@main.
+# This copy is no longer updated and will be removed in a future major release.
 name: NX Integration Test
 #description: Workflow to run NX assisted integration tests for Mage-OS projects.
 on:
