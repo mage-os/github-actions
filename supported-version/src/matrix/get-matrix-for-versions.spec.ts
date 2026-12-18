@@ -41,6 +41,6 @@ describe('getMatrixForVersions advisory marking for mage-os', () => {
 
         expect(result.magento).toEqual(['mage-os/project-community-edition:1.0.2']);
         expect(result.include[0].magento).toBe('mage-os/project-community-edition:1.0.2');
-        expect(result.include[0].composer).toBe('2.10.2');
+        expect(result.include[0].composer).toBe('2.11.4');
     });
 });
