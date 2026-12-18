@@ -1,6 +1,6 @@
 name: "Setup Magento"
 author: "Graycore"
-description: "This action sets up a Magento instance for further actions like running tests, etc."
+description: "This action sets up a Magento instance for further actions like running tests, etc. Delegates to graycoreio/github-actions-magento2/setup-magento."
 
 inputs:
   php-version:
@@ -25,12 +25,12 @@ inputs:
     default: "https://mirror.mage-os.org/"
     description: "Where to install Magento from"
 
-  magento_version: 
+  magento_version:
     required: false
-    default: '~2.4.8-p3'
+    default: 'magento/project-community-edition:2.4.8-p3'
     description: "The version of Magento to use. This is only relevant if you are testing an extension."
 
-  apply_fixes: 
+  apply_fixes:
     required: false
     default: 'false'
     description: "Whether or not to apply fixes during setup."
@@ -53,60 +53,28 @@ inputs:
 outputs:
   path:
     description: "The absolute path to where Magento was set up."
-    value: ${{ steps.setup-magento-get-magento-path.outputs.path }}
+    value: ${{ steps.graycore.outputs.path }}
 
 runs:
   using: "composite"
   steps:
-    - name: Set PHP Version
-      uses: shivammathur/setup-php@v2
+    - name: Delegate to graycoreio/github-actions-magento2/setup-magento
+      shell: bash
+      run: echo "::notice title=mage-os/github-actions/setup-magento::This action now delegates to graycoreio/github-actions-magento2/setup-magento. You can use that action directly."
+    - uses: graycoreio/github-actions-magento2/setup-magento@v9.6.0
+      id: graycore
       with:
         php-version: ${{ inputs.php-version }}
         tools: ${{ inputs.tools }}
+        extensions: ${{ inputs.extensions }}
         coverage: ${{ inputs.coverage }}
-        extensions: ${{ inputs.coverage }}
+        magento_repository: ${{ inputs.magento_repository }}
+        magento_version: ${{ inputs.magento_version }}
+        apply_fixes: ${{ inputs.apply_fixes }}
+        mode: ${{ inputs.mode }}
+        working-directory: ${{ inputs.working-directory }}
+        composer_auth: ${{ inputs.composer_auth }}
 
-    - run: |
-        MAGENTO_DIRECTORY=""
-        if [ "${{ inputs.mode }}" = 'extension' ]; then
-            MAGENTO_DIRECTORY="_ghamagento"
-        else
-            MAGENTO_DIRECTORY="${{ inputs.working-directory }}"
-        fi
-        echo "MAGENTO_DIRECTORY=$MAGENTO_DIRECTORY" >> $GITHUB_OUTPUT
-      id: setup-magento-compute-directory
-      shell: bash
-
-    - run: | 
-        mkdir -p ${{ steps.setup-magento-compute-directory.outputs.MAGENTO_DIRECTORY }}
-      name: Make a directory that may not exist.
-      shell: bash
-      if: inputs.mode == 'extension'
-
-    - run: composer create-project --repository-url="${{ inputs.magento_repository }}" "${{ inputs.magento_version }}" ${{ steps.setup-magento-compute-directory.outputs.MAGENTO_DIRECTORY }} --no-install
-      working-directory: ${{ inputs.working-directory }}
-      shell: bash
-      name: Create Magento ${{ inputs.magento_version }} Project
-      if: inputs.mode == 'extension'
-      env:
-        COMPOSER_AUTH: ${{ inputs.composer_auth }}
-
-    - run: mkdir -p ${{ steps.setup-magento-compute-directory.outputs.MAGENTO_DIRECTORY }}/app/etc
-      shell: bash
-      name: Ensure app/etc exists for magento composer plugin
-      if: inputs.mode == 'extension'
-
-    - uses: mage-os/github-actions/fix-magento-install@main
-      name: Fix Magento Out of Box Install Issues
-      with:
-        magento_directory: ${{ steps.setup-magento-compute-directory.outputs.MAGENTO_DIRECTORY }}
-      if: inputs.mode == 'extension' || inputs.apply_fixes == 'true' 
-
-    - run: |
-        echo "path=$(realpath ${{ steps.setup-magento-compute-directory.outputs.MAGENTO_DIRECTORY }})" >> $GITHUB_OUTPUT
-      shell: bash
-      id: setup-magento-get-magento-path
-      
 branding:
   icon: "code"
   color: "green"

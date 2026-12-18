@@ -1,6 +1,6 @@
 name: "Magento setup:install"
 author: "MageOS"
-description: "A GitHub Action that runs bin/magento setup:install, deriving service flags from the supported-version services matrix."
+description: "A GitHub Action that runs bin/magento setup:install, deriving service flags from the supported-version services matrix. Delegates to graycoreio/github-actions-magento2/setup-install."
 
 inputs:
   services:
@@ -21,10 +21,20 @@ inputs:
 outputs:
   command:
     description: "The full bin/magento setup:install command that was run."
+    value: ${{ steps.graycore.outputs.command }}
 
 runs:
-  using: "node24"
-  main: "dist/index.js"
+  using: "composite"
+  steps:
+    - name: Delegate to graycoreio/github-actions-magento2/setup-install
+      shell: bash
+      run: echo "::notice title=mage-os/github-actions/setup-install::This action now delegates to graycoreio/github-actions-magento2/setup-install. You can use that action directly."
+    - uses: graycoreio/github-actions-magento2/setup-install@v9.6.0
+      id: graycore
+      with:
+        services: ${{ inputs.services }}
+        path: ${{ inputs.path }}
+        extra_args: ${{ inputs.extra_args }}
 
 branding:
   icon: "tool"

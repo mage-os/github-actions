@@ -1,5 +1,8 @@
 # Integration Tests for a Magento Package
 
+> [!NOTE]
+> This workflow calls [`graycoreio/github-actions-magento2/.github/workflows/integration.yaml`](https://github.com/graycoreio/github-actions-magento2/blob/main/.github/workflows/integration.yaml), pinned to a release, with the same inputs and secrets. New workflows can call that workflow directly. The `advisoryIgnoreIds` matrix key is no longer read: Graycore's `fix-magento-install` applies the advisory exemptions for each Magento and Mage-OS version.
+
 A Github Workflow that runs the Integration Tests of a Magento Package
 
 ## Inputs

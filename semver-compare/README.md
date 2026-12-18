@@ -1,5 +1,8 @@
 # "Semver Compare" Action
 
+> [!NOTE]
+> This action is a thin wrapper around [`graycoreio/github-actions-magento2/semver-compare`](https://github.com/graycoreio/github-actions-magento2/tree/main/semver-compare), pinned to a release. New workflows can use that action directly; see its README for the full list of inputs and outputs.
+
 A Github Action that semantically compares two versions, like 2.1.1 and 2.3.0 giving information about whether or the version is "higher" or "lower" than another version. The action exposes an output called `result` which will match the return type of the PHP [version_compare](https://www.php.net/manual/en/function.version-compare.php) function.
 
 Currently, this action compares `version` against `compare_against` and returns:

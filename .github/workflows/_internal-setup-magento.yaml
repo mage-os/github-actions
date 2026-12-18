@@ -7,6 +7,8 @@ on:
     - main
     paths:
     - "setup-magento/**"
+    - "cache-magento/**"
+    - "fix-magento-install/**"
     - ".github/workflows/_internal-setup-magento.yaml"
     - "supported-version/**"
     - "!(**/*.md)"
@@ -15,6 +17,8 @@ on:
     - main
     paths:
     - "setup-magento/**"
+    - "cache-magento/**"
+    - "fix-magento-install/**"
     - ".github/workflows/_internal-setup-magento.yaml"
     - "supported-version/**"
     - "!(**/*.md)"
@@ -108,7 +112,7 @@ jobs:
         mode: store
         working-directory: ${{ env.magento_folder }}
     
-    - uses: mage-os/github-actions/cache-magento@main
+    - uses: ./cache-magento
       with:
         composer_cache_key:  '${{ matrix.magento }}'
 
@@ -145,9 +149,8 @@ jobs:
         mode: extension
         magento_version: magento/project-community-edition:2.4.7-p4
 
-    - uses: mage-os/github-actions/cache-magento@main
+    - uses: ./cache-magento
       with:
-        mode: 'extension'
         composer_cache_key: 'magento/project-community-edition:2.4.7-p4'
 
     # This job pins one version instead of taking a matrix, so the advisory ids come from a
