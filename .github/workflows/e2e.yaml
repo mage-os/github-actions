@@ -89,7 +89,7 @@ on:
         required: false
         type: string
         default: "_test/demo-package/Test/e2e"
-        description: "The suite's directory, relative to the root of suite_repository."
+        description: "The suite's directory, relative to the root of suite_repository. Use \".\" for a suite at the root of its repository."
 
       # How to run it.
       test_command:
@@ -171,6 +171,25 @@ jobs:
         ref: ${{ inputs.suite_ref }}
         path: suite
         persist-credentials: false
+
+    # A suite can sit at the root of its repository (test_directory: "."), and
+    # actions/setup-node and actions/upload-artifact both refuse a path with a
+    # "." or ".." segment in it -- "suite/./package-lock.json" fails the job.
+    # So the path is normalised once, here, and every step uses this output.
+    - name: Resolve the suite directory
+      id: suite
+      env:
+        TEST_DIRECTORY: ${{ inputs.test_directory }}
+      run: |
+        dir="${TEST_DIRECTORY}"
+        while [[ "${dir}" == ./* ]]; do dir="${dir#./}"; done
+        dir="${dir%/}"
+        if [[ "${dir}" == "." ]]; then dir=""; fi
+        if [[ "/${dir}/" == */../* || "${dir}" == /* ]]; then
+          echo "::error::test_directory must be a path inside suite_repository, got '${TEST_DIRECTORY}'"
+          exit 1
+        fi
+        echo "path=${SUITE}${dir:+/${dir}}" >> "${GITHUB_OUTPUT}"
 
     - name: Create the Mage-OS project
       uses: mage-os/github-actions/setup-magento@main
@@ -406,10 +425,10 @@ jobs:
       with:
         node-version: ${{ inputs.node_version }}
         cache: npm
-        cache-dependency-path: ${{ env.SUITE }}/${{ inputs.test_directory }}/package-lock.json
+        cache-dependency-path: ${{ steps.suite.outputs.path }}/package-lock.json
 
     - name: Install the test runner
-      working-directory: ${{ env.SUITE }}/${{ inputs.test_directory }}
+      working-directory: ${{ steps.suite.outputs.path }}
       run: |
         npm ci
         npx playwright install --with-deps chromium
@@ -417,7 +436,7 @@ jobs:
     # Through the environment rather than interpolated into the script, so the
     # quoting is bash's problem and not the expression engine's.
     - name: Run the tests
-      working-directory: ${{ env.SUITE }}/${{ inputs.test_directory }}
+      working-directory: ${{ steps.suite.outputs.path }}
       env:
         TEST_COMMAND: ${{ inputs.test_command }}
         PLAYWRIGHT_BASE_URL: ${{ steps.warden.outputs.base_url }}
@@ -505,7 +524,7 @@ jobs:
       with:
         name: ${{ inputs.artifact_name }}
         path: |
-          ${{ env.SUITE }}/${{ inputs.test_directory }}/playwright-report
-          ${{ env.SUITE }}/${{ inputs.test_directory }}/test-results
+          ${{ steps.suite.outputs.path }}/playwright-report
+          ${{ steps.suite.outputs.path }}/test-results
         retention-days: ${{ inputs.artifact_retention_days }}
         if-no-files-found: ignore
