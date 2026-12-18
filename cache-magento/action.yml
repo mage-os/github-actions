@@ -1,6 +1,6 @@
 name: "Cache Magento 2 for Pipeline"
 author: "Graycore"
-description: "A Github Action that creates a composer cache for a Magento extension or store."
+description: "A Github Action that creates a composer cache for a Magento extension or store. Delegates to graycoreio/github-actions-magento2/cache-magento."
 
 inputs:
   composer_cache_key:
@@ -11,32 +11,21 @@ inputs:
 outputs:
   cache-hit:
     description: "A boolean value to indicate an exact match was found for the key"
-    value: ${{ steps.cache-magento-cache.outputs.cache-hit }}
+    value: ${{ steps.graycore.outputs.cache-hit }}
+  key:
+    description: "The cache key used for the Composer download cache"
+    value: ${{ steps.graycore.outputs.key }}
 
 runs:
   using: "composite"
   steps:
-    - name: Get Composer Cache Directory
+    - name: Delegate to graycoreio/github-actions-magento2/cache-magento
       shell: bash
-      id: cache-magento-composer-cache
-      run: |
-        echo "dir=$(composer config cache-files-dir --global)" >> $GITHUB_OUTPUT
-
-    - run: echo "version=$(php -v | awk 'NR==1{print $2}')" >> "$GITHUB_OUTPUT"
-      shell: bash
-      id: cache-magento-get-php-version
-
-    - run: echo "version=$(composer --version | awk '{print $3}')" >> "$GITHUB_OUTPUT"
-      shell: bash
-      name: Compute Composer Version
-      id: cache-magento-get-composer-version
-
-    - name: "Cache Composer Packages"
-      uses: actions/cache@v3
-      id: cache-magento-cache
+      run: echo "::notice title=mage-os/github-actions/cache-magento::This action now delegates to graycoreio/github-actions-magento2/cache-magento. You can use that action directly."
+    - uses: graycoreio/github-actions-magento2/cache-magento@v9.6.0
+      id: graycore
       with:
-        key: "composer | v5.8 | ${{ inputs.composer_cache_key }} | ${{ steps.cache-magento-get-composer-version.outputs.version }} | ${{ steps.cache-magento-get-php-version.outputs.version }}"
-        path: ${{ steps.cache-magento-composer-cache.outputs.dir }}
+        composer_cache_key: ${{ inputs.composer_cache_key }}
 
 branding:
   icon: "code"

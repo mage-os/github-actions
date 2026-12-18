@@ -1,19 +1,20 @@
 name: "Get Composer Version"
 author: "Graycore"
-description: " A Github Action that determines the currently installed version of Composer"
+description: "A Github Action that determines the currently installed version of Composer. Delegates to graycoreio/github-actions-magento2/get-composer-version."
 
 outputs:
   version: # id of output
     description: 'The determined version of Composer'
-    value: ${{ steps.get-composer-version.outputs.version }}
+    value: ${{ steps.graycore.outputs.version }}
 
 runs:
   using: "composite"
   steps:
-  - run: echo "version=$(composer --version | awk '{print $3}')" >> $GITHUB_OUTPUT
-    shell: bash
-    name: Compute Installed Composer version
-    id: get-composer-version
+    - name: Delegate to graycoreio/github-actions-magento2/get-composer-version
+      shell: bash
+      run: echo "::notice title=mage-os/github-actions/get-composer-version::This action now delegates to graycoreio/github-actions-magento2/get-composer-version. You can use that action directly."
+    - uses: graycoreio/github-actions-magento2/get-composer-version@v9.6.0
+      id: graycore
 
 branding:
   icon: "code"

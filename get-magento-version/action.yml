@@ -1,30 +1,37 @@
 name: "Get Magento Version"
 author: "Graycore"
-description: " A Github Action that determines the currently installed version of Magento"
+description: "A Github Action that determines the currently installed version of Magento. Delegates to graycoreio/github-actions-magento2/get-magento-version."
 
-inputs: 
-  working-directory: 
+inputs:
+  working-directory:
     default: $GITHUB_WORKSPACE
     description: "The current working directory of the action"
     required: false
 
 outputs:
-  version: # id of output
-    description: 'The determined version of Magento'
-    value: ${{ steps.get-magento-version.outputs.version }}
+  version:
+    description: 'The resolved Magento or Mage-OS version as a JSON string (e.g. "2.4.6-p14"). Read from composer.lock when present, otherwise from composer.json. "" when no product package is found.'
+    value: ${{ steps.graycore.outputs.version }}
+  project:
+    description: 'The project package name (e.g. magento/project-community-edition)'
+    value: ${{ steps.graycore.outputs.project }}
+  supported_version_project:
+    description: 'The `project` value to pass to the supported-version action (e.g. `magento-open-source`, `mage-os`, `mage-os-minimal`). Empty when no Magento project is detected.'
+    value: ${{ steps.graycore.outputs.supported_version_project }}
+  platform_php:
+    description: 'The PHP version the store pins in composer, as major.minor (e.g. 8.3). Empty when no pin is set.'
+    value: ${{ steps.graycore.outputs.platform_php }}
 
 runs:
   using: "composite"
   steps:
-  - run: |
-      echo "version=$(cat composer.json | jq '.require 
-      | with_entries( select(.key == "magento/product-community-edition" or .key == "magento/product-enterprise-edition") )
-      | to_entries 
-      | .[0].value')" >> $GITHUB_OUTPUT
-    shell: bash
-    working-directory:  ${{ inputs.working-directory }}
-    name: Compute Installed Magento version
-    id: get-magento-version
+    - name: Delegate to graycoreio/github-actions-magento2/get-magento-version
+      shell: bash
+      run: echo "::notice title=mage-os/github-actions/get-magento-version::This action now delegates to graycoreio/github-actions-magento2/get-magento-version. You can use that action directly."
+    - uses: graycoreio/github-actions-magento2/get-magento-version@v9.6.0
+      id: graycore
+      with:
+        working-directory: ${{ inputs.working-directory }}
 
 branding:
   icon: "code"
