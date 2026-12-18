@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.1.3](https://github.com/mage-os/github-actions/compare/v2.1.2...v2.1.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **supported-version:** run Composer 2.11.4 and Mage-OS 3.x on PHP 8.5 ([cc57efe](https://github.com/mage-os/github-actions/commit/cc57efe68f5b1445b267380ee55a6440c837604c))
+
 ## [2.1.2](https://github.com/mage-os/github-actions/compare/v2.1.1...v2.1.2) (2026-12-17)
 
 
