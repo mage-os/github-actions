@@ -35,7 +35,7 @@ jobs:
       with:
         head_repo: "mage-os/mageos-magento2"
         head_ref: "main"
-        php_version: "8.2"
+        php_version: "8.3"
         composer_version: "2"
         version: "*"
         severity: "5"
