@@ -1,0 +1,31 @@
+name: "PHPUnit Report"
+author: "Mage-OS"
+description: "Summarize PHPUnit TeamCity logs in the job summary and annotate the first failures, also for runs that PHPUnit aborted."
+
+inputs:
+  path:
+    description: "Directory with one PHPUnit TeamCity log (phpunit --log-teamcity) per suite, named <suite>.log"
+    required: true
+  title:
+    description: "Heading of the summary"
+    required: false
+    default: "PHPUnit results"
+  reports-url:
+    description: "Link to the full test reports, such as the artifact-url output of actions/upload-artifact. The summary points to it when it leaves failures out."
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Summarize PHPUnit results
+      shell: bash
+      env:
+        REPORT_PATH: ${{ inputs.path }}
+        REPORT_TITLE: ${{ inputs.title }}
+        REPORTS_URL: ${{ inputs.reports-url }}
+      run: python3 "${GITHUB_ACTION_PATH}/report.py" "${REPORT_PATH}" "${REPORT_TITLE}" "${REPORTS_URL}"
+
+branding:
+  icon: "check-square"
+  color: "green"
