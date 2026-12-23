@@ -58,6 +58,11 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Deprecation notice
+      shell: bash
+      run: |
+        echo "::warning title=Moved to mage-os/infrastructure::mage-os/github-actions/coding-standard-baseline has moved to mage-os/infrastructure/actions/coding-standard-baseline. Update your uses: ref; this copy will be removed in a future major release."
+
     - name: Checkout head
       uses: actions/checkout@v4
       with:
