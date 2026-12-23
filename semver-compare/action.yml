@@ -1,6 +1,6 @@
 name: "Semver Compare"
 author: "Graycore"
-description: "A Github Action that compares two versions, semantically"
+description: "A Github Action that compares two versions, semantically. Delegates to graycoreio/github-actions-magento2/semver-compare."
 
 inputs:
   version:
@@ -14,15 +14,19 @@ inputs:
 outputs:
   result: # id of output
     description: "The result of comparison. By default, this returns -1 if the first version is lower than the second, 0 if they are equal, and 1 if the second is lower."
-    value: ${{ steps.semver-compare.outputs.result }}
+    value: ${{ steps.graycore.outputs.result }}
 
 runs:
   using: "composite"
   steps:
-    - name: Semantically compare two versions
-      run: php -r "echo 'result=' . version_compare('${{ inputs.version }}', '${{ inputs.compare_against }}');" >> $GITHUB_OUTPUT
+    - name: Delegate to graycoreio/github-actions-magento2/semver-compare
       shell: bash
-      id: semver-compare
+      run: echo "::notice title=mage-os/github-actions/semver-compare::This action now delegates to graycoreio/github-actions-magento2/semver-compare. You can use that action directly."
+    - uses: graycoreio/github-actions-magento2/semver-compare@v9.6.0
+      id: graycore
+      with:
+        version: ${{ inputs.version }}
+        compare_against: ${{ inputs.compare_against }}
 
 branding:
   icon: "code"

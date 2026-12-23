@@ -1,5 +1,8 @@
 # Setup Install
 
+> [!NOTE]
+> This action is a thin wrapper around [`graycoreio/github-actions-magento2/setup-install`](https://github.com/graycoreio/github-actions-magento2/tree/main/setup-install), pinned to a release. New workflows can use that action directly; see its README for the full list of inputs and outputs.
+
 A GitHub Action that runs `bin/magento setup:install` using the services configuration from the [`supported-version`](../supported-version/README.md) matrix output. Database and service credentials are read directly from the service configuration of `supported-version`, so they stay in sync with the running containers automatically.
 
 ## Inputs
