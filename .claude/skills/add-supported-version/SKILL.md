@@ -54,7 +54,7 @@ The "same minor line" means the same `X.Y` — for example, when adding `2.2.2`,
 **b. Add the new version entry** immediately after the previous version, with:
 - All service fields copied from the previous version (unless the user specifies different ones)
 - `release`: the new release date formatted as `YYYY-MM-DDT00:00:00+0000`
-- `eol`: release date + 3 years, same format
+- `eol`: see [EOL dates](#eol-dates), same format
 - For Mage-OS entries, include the `upstream` field
 
 ### Scope rules — what NOT to change
@@ -72,7 +72,7 @@ The composite file has three kinds of entries that may need updating:
 - If the range already exists (adding a patch): update only the `eol` to match the new version's EOL. Do NOT change the `release` date — it reflects when the minor line first shipped.
 - If this is a new minor line (e.g. adding `2.3.0`): add a new range entry with the new release and EOL dates. Do NOT modify the existing range for the previous minor line.
 
-**b. Default entry** (bare package name, e.g. `mage-os/project-community-edition`):
+**b. Default entry** (bare package name, e.g. `mage-os/project-community-edition`). Only update it when the new version belongs to the project's newest minor line. A patch for an older line, such as `2.4.8-p6` when `2.4.9` exists, must not change it:
 - Update `release` to the new release date
 - Update `eol` to the new EOL date
 - Update service versions if they changed
@@ -112,7 +112,14 @@ git push -u origin <branch>
 
 ## Date formatting
 
-All dates use the format `YYYY-MM-DDT00:00:00+0000`. EOL is always release date + 3 years exactly (same month and day).
+All dates use the format `YYYY-MM-DDT00:00:00+0000`.
+
+## EOL dates
+
+The EOL of the newest version in a minor line depends on the project:
+
+- **Mage-OS**: release date + 3 years exactly (same month and day).
+- **Magento Open Source**: the "End of standard support" date of the release line in [Adobe's lifecycle policy](https://experienceleague.adobe.com/en/docs/commerce-operations/release/planning/lifecycle-policy). Don't use the extended support or security-only dates. A new patch doesn't extend its line, so it keeps the line's EOL: `2.4.8-p6` ends on the same day as `2.4.8-p5` did before it was superseded. Check the policy each time, because Adobe changes these dates. If it doesn't list the line yet, ask the user for the date.
 
 ## Key differences between projects
 
@@ -120,6 +127,7 @@ All dates use the format `YYYY-MM-DDT00:00:00+0000`. EOL is always release date 
 |---|---------|---------------------|
 | Package prefix | `mage-os/project-community-edition` | `magento/project-community-edition` |
 | Has `upstream` field | Yes | No |
+| EOL of the newest version | Release date + 3 years | Adobe's end of standard support for the line |
 | Version format | `X.Y.Z` (e.g. `2.2.1`) | `X.Y.Z-pN` (e.g. `2.4.8-p5`) |
 | Search key (2.4.8+) | `opensearch` | `opensearch` |
 | Search key (older) | `elasticsearch` | `elasticsearch` |
