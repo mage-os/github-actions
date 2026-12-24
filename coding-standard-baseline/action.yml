@@ -114,20 +114,54 @@ runs:
         repository: ${{github.event.pull_request.base.repo.full_name}}
         path: base
 
+    # The filter above reports a moved file as added. Its known issues are in the base under the old path.
+    - name: Find moved files
+      id: moved
+      if: steps.filter.outputs.phpcs == 'true'
+      shell: bash
+      working-directory: base
+      env:
+        GH_TOKEN: ${{ github.token }}
+        FILES_URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100
+      run: |
+        gh api --paginate "$FILES_URL" \
+          --jq '.[] | select(.status == "renamed") | [.previous_filename, .filename] | @tsv' > "$RUNNER_TEMP/renamed.tsv" || true
+        while IFS=$'\t' read -r old new; do
+          if [[ "$old" =~ \.(php|phtml|graphqls|less|css|html|xml|js)$ && -f "$old" ]]; then
+            printf '%s\t%s\n' "$old" "$new"
+          fi
+        done < "$RUNNER_TEMP/renamed.tsv" > "$RUNNER_TEMP/moved.tsv"
+        echo "count=$(wc -l < "$RUNNER_TEMP/moved.tsv")" >> "$GITHUB_OUTPUT"
+
     - name: Create phpcs.baseline.xml from base
       shell: bash
       working-directory: base
-      if: steps.filter.outputs.baseline == 'true'
+      if: steps.filter.outputs.baseline == 'true' || steps.moved.outputs.count > 0
       run: |
+        mapfile -t moved_files < <(cut -f1 "$RUNNER_TEMP/moved.tsv")
         php ${{ github.workspace }}/magento-coding-standard/vendor/bin/phpcs --standard=Magento2 \
         $([ -n "${{ inputs.severity }}" ] && echo "--severity=${{ inputs.severity }}") \
         $([ -n "${{ inputs.warning_severity }}" ] && echo "--warning-severity=${{ inputs.warning_severity }}") \
         $([ -n "${{ inputs.error_severity }}" ] && echo "--error-severity=${{ inputs.error_severity }}") \
         --report=\\DR\\CodeSnifferBaseline\\Reports\\Baseline --report-file=phpcs.baseline.xml \
-        ${{ steps.filter.outputs.baseline_files }} || /bin/true
+        ${{ steps.filter.outputs.baseline_files }} "${moved_files[@]}" || /bin/true
+
+    - name: Use the new paths of moved files in the baseline
+      if: steps.moved.outputs.count > 0
+      shell: bash
+      working-directory: base
+      run: |
+        php -r '
+          $baseline = file_get_contents($argv[1]);
+          foreach (file($argv[2], FILE_IGNORE_NEW_LINES) as $line) {
+              [$old, $new] = array_map(fn ($path) => htmlspecialchars($path, ENT_XML1 | ENT_COMPAT), explode("\t", $line));
+              $baseline = str_replace("/base/$old\"", "/base/$new\"", $baseline);
+          }
+          file_put_contents($argv[1], $baseline);
+        ' phpcs.baseline.xml "$RUNNER_TEMP/moved.tsv"
 
     - name: Copy baseline to head
-      if: steps.filter.outputs.baseline == 'true'
+      if: steps.filter.outputs.baseline == 'true' || steps.moved.outputs.count > 0
       shell: bash
       run: |
         cp ${{ github.workspace }}/base/phpcs.baseline.xml ${{ github.workspace }}/magento-coding-standard/phpcs.baseline.xml
@@ -135,7 +169,7 @@ runs:
     # Since we ran phpcs in the base folder, the files in phpcs.baseline.xml contain the base folder in the path.
     # We need to remove /base/ so that the phpcs can locate the correct files.
     - name: Remove base dir from phpcs baseline
-      if: steps.filter.outputs.baseline == 'true'
+      if: steps.filter.outputs.baseline == 'true' || steps.moved.outputs.count > 0
       shell: bash
       run: |
         sed -i "s|/base/|/|" ${{ github.workspace }}/magento-coding-standard/phpcs.baseline.xml

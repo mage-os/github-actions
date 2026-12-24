@@ -10,6 +10,8 @@ For detailed descriptions of each input, refer to [action.yml](./action.yml).
 
 Running PHP CodeSniffer (PHPCS) with a baseline is crucial for managing legacy code. It allows you to set a "starting point" for code quality, ignoring existing issues while ensuring no new issues are introduced. This approach is especially useful for large codebases where addressing all existing issues at once is not feasible. The baseline serves as a record of known issues, enabling teams to focus on maintaining and gradually improving code quality in new or modified code.
 
+If a pull request moves a file, the action compares it with the file at its old path. So moving legacy code doesn't fail the check.
+
 ## Usage Example
 
 The following example demonstrates how to set up the action in your workflow:
