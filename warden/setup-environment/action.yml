@@ -180,6 +180,9 @@ runs:
         repository: wardenenv/warden
         path: warden
         ref: refs/tags/${{ inputs.warden_version }}
+        # The job token would otherwise stay in warden/.git/config while
+        # whatever runs next -- a caller's test suite -- reads the workspace.
+        persist-credentials: false
 
     - name: Init / Configure Warden
       working-directory: ${{ inputs.base_directory }}

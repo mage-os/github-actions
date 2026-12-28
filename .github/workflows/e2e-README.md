@@ -18,7 +18,7 @@ See the [e2e.yaml](./e2e.yaml)
 | magento_version      | The package to install, e.g. `mage-os/project-community-edition:4.2.0`      | true     | NULL                          |
 | magento_repository   | The composer repository to install it from                                  | false    | https://repo.mage-os.org/     |
 | php_version          | The PHP version that installs and serves the store                          | false    | 8.4                           |
-| composer_version     | The Composer version used inside the container                              | false    | 2.10.2                        |
+| composer_version     | The Composer version used inside the container                              | false    | 2.11.4                        |
 
 A release gate points `magento_repository` at the preview repository and
 `magento_version` at the release being built, which is how it tests the
@@ -33,7 +33,7 @@ artifact about to be tagged rather than whatever is already published.
 | rabbitmq               | Message queue service and version                                         | false    | rabbitmq:4.2    |
 | redis                  | Cache service and version                                                 | false    | redis:7.4       |
 | varnish                | HTTP cache service and version                                            | false    | varnish:8.0     |
-| static_content_themes  | Space separated themes to deploy static content for. Empty deploys every theme, which is considerably slower. | false | Magento/luma Magento/backend |
+| static_content_themes  | Space separated themes to deploy static content for. Empty deploys every theme, which is considerably slower. | false | Magento/luma Magento/backend MageOS/m137-admin-theme |
 | backend_frontname      | `setup:install --backend-frontname`. Passed to the install and to the suite from this one place, so the two cannot disagree about the admin URL. | false | admin |
 | disable_admin_auth_modules | Disable `Magento_TwoFactorAuth` and `MageOS_PasskeyAuth` so a suite can sign in to the admin. Set `false` for a storefront-only run. | false | true |
 
@@ -64,9 +64,9 @@ an earlier run was gated on.
 
 ## Secrets
 
-| Input         | Description                                                                 | Required | Default |
-| ------------- | --------------------------------------------------------------------------- | -------- | ------- |
-| composer_auth | JSON string of composer credentials                                         | false    | NULL    |
+None. The store is installed from `magento_repository` without credentials, so
+the repository has to be public, as repo.mage-os.org and preview-repo.mage-os.org
+are.
 
 ## Outputs
 
@@ -114,6 +114,7 @@ would be slower and flakier for no gain.
 | `MAGENTO_ADMIN_USER` | the admin account the install created |
 | `MAGENTO_ADMIN_PASSWORD` | its password |
 | `MAGENTO_ADMIN_FRONTNAME` | whatever `backend_frontname` was set to |
+| `E2E_MAILHOG_URL` | the Mailhog the store sends its mail to, `https://mailhog.warden.test` |
 
 The admin credentials are not inputs. `warden/setup-environment` hardcodes
 them in its `admin:user:create` step, so an input a caller could change

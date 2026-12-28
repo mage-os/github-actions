@@ -27,7 +27,7 @@ on:
       composer_version:
         required: false
         type: string
-        default: "2.10.2"
+        default: "2.11.4"
 
       # What to serve it with.
       database:
@@ -130,10 +130,6 @@ on:
         type: number
         default: 30
 
-    secrets:
-      composer_auth:
-        required: false
-
     outputs:
       base_url:
         description: "The URL the store was served on."
@@ -200,7 +196,6 @@ jobs:
         mode: extension
         magento_repository: ${{ inputs.magento_repository }}
         magento_version: ${{ inputs.magento_version }}
-        composer_auth: ${{ secrets.composer_auth }}
 
     - name: Serve the store in Warden
       id: warden

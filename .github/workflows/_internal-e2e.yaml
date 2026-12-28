@@ -48,7 +48,7 @@ jobs:
       # whether the action still serves a store, so a service bump elsewhere
       # should not change what it says. The release pipeline picks its own.
       PHP_VERSION: "8.4"
-      COMPOSER_VERSION: "2.10.2"
+      COMPOSER_VERSION: "2.11.4"
       # Declared once and handed to both the install and the suite: two
       # opinions about the admin URL is a 404 that looks like a broken admin.
       ADMIN_FRONTNAME: "admin"
