@@ -15,7 +15,7 @@ See the [e2e.yaml](./e2e.yaml)
 
 | Input                | Description                                                                 | Required | Default                       |
 | -------------------- | --------------------------------------------------------------------------- | -------- | ----------------------------- |
-| magento_version      | The package to install, e.g. `mage-os/project-community-edition:4.0.0`      | true     | NULL                          |
+| magento_version      | The package to install, e.g. `mage-os/project-community-edition:4.2.0`      | true     | NULL                          |
 | magento_repository   | The composer repository to install it from                                  | false    | https://repo.mage-os.org/     |
 | php_version          | The PHP version that installs and serves the store                          | false    | 8.4                           |
 | composer_version     | The Composer version used inside the container                              | false    | 2.10.2                        |
@@ -109,7 +109,7 @@ would be slower and flakier for no gain.
 | Variable | Value |
 | --- | --- |
 | `PLAYWRIGHT_BASE_URL` | the served store's URL |
-| `MAGEOS_VERSION` | e.g. `4.0.0` |
+| `MAGEOS_VERSION` | e.g. `4.2.0` |
 | `MAGENTO_VERSION` | the upstream version it is based on, e.g. `2.4.9` |
 | `MAGENTO_ADMIN_USER` | the admin account the install created |
 | `MAGENTO_ADMIN_PASSWORD` | its password |
@@ -267,7 +267,7 @@ jobs:
   e2e:
     uses: mage-os/github-actions/.github/workflows/e2e.yaml@main
     with:
-      magento_version: "mage-os/project-community-edition:4.0.0"
+      magento_version: "mage-os/project-community-edition:4.2.0"
 ```
 
 Gating a release on the artifact that is about to be tagged. It has to run
@@ -294,7 +294,7 @@ jobs:
   e2e:
     uses: mage-os/github-actions/.github/workflows/e2e.yaml@main
     with:
-      magento_version: "mage-os/project-community-edition:4.0.0"
+      magento_version: "mage-os/project-community-edition:4.2.0"
       suite_repository: my-org/my-e2e-tests
       suite_ref: v1.2.0
       test_directory: "."
