@@ -1,5 +1,9 @@
 # Magento 2 Coding Standard Action
 
+> [!WARNING]
+> Moved to [mage-os/infrastructure/actions/coding-standard-baseline](https://github.com/mage-os/infrastructure/tree/main/actions/coding-standard-baseline).
+> Use `mage-os/infrastructure/actions/coding-standard-baseline@main`. This copy will be removed in a future major release.
+
 This Github Action automates the enforcement of Magento Coding Standards. It ensures code consistency and quality by checking code against Magento's specific coding guidelines.
 
 ## Inputs

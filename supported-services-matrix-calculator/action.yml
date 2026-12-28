@@ -35,6 +35,11 @@ outputs:
 runs:
   using: "composite"
   steps:
+    - name: Deprecation notice
+      shell: bash
+      run: |
+        echo "::warning title=Moved to mage-os/infrastructure::mage-os/github-actions/supported-services-matrix-calculator has moved to mage-os/infrastructure/actions/supported-services-matrix-calculator. Update your uses: ref; this copy will be removed in a future major release."
+
     - name: Checkout PR commit
       uses: actions/checkout@v3
       with:

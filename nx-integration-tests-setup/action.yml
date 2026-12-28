@@ -20,6 +20,11 @@ inputs:
 runs:
   using: "composite"
   steps:
+    - name: Deprecation notice
+      shell: bash
+      run: |
+        echo "::warning title=Moved to mage-os/infrastructure::mage-os/github-actions/nx-integration-tests-setup has moved to mage-os/infrastructure/actions/nx-integration-tests-setup. Update your uses: ref; this copy will be removed in a future major release."
+
     - name: Checkout PR commit
       uses: actions/checkout@v4
       with:

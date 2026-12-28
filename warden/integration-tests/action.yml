@@ -44,6 +44,10 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Deprecation notice
+      shell: bash
+      run: |
+        echo "::warning title=Moved to mage-os/infrastructure::mage-os/github-actions/warden/integration-tests has moved to mage-os/infrastructure/actions/warden/integration-tests. Update your uses: ref; this copy will be removed in a future major release."
 
     - name: Prepare config for Integration tests
       working-directory: ${{ inputs.base_directory }}
