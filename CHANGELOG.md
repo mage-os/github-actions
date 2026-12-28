@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.1.4](https://github.com/mage-os/github-actions/compare/v2.1.3...v2.1.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **warden:** pass the requested database to Warden ([6a6e806](https://github.com/mage-os/github-actions/commit/6a6e8064ef08b407c78377163b9687990f9ad164))
+
 ## [2.1.3](https://github.com/mage-os/github-actions/compare/v2.1.2...v2.1.3) (2026-12-18)
 
 
