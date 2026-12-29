@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [3.0.0](https://github.com/mage-os/github-actions/compare/v2.1.4...v3.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **coding-standard:** the coding standard is installed into the vendor/ directory of the code under test. Dependencies already installed there are removed.
+
+### Features
+
+* **coding-standard:** sync coding-standard and semver-compare from Graycore v10.0.0 ([3ba7aab](https://github.com/mage-os/github-actions/commit/3ba7aab8cf1d4e70e5bc2d23035a03cef584750e))
+
+
+### Bug Fixes
+
+* **coding-standard:** keep the standard's install out of the project ([5aa9f6d](https://github.com/mage-os/github-actions/commit/5aa9f6ddabb411fe0177a01b56dd9f31e768a781))
+* **supported-version:** ignore the new predis 2.x advisories ([b4ffb70](https://github.com/mage-os/github-actions/commit/b4ffb70505537704188089b9ee6e4c627d3f25ed))
+
 ## [2.1.4](https://github.com/mage-os/github-actions/compare/v2.1.3...v2.1.4) (2026-12-28)
 
 
