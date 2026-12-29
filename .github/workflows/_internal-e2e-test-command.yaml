@@ -1,0 +1,82 @@
+name: E2E Test Command
+
+# Whether e2e.yaml's "Run the tests" step fails when the caller's test_command
+# fails, including a command piped through tee. No store and no browser: the
+# step's own run line, read from e2e.yaml, runs against commands whose exit
+# status is known. A pipeline that reports tee's status instead of the test
+# runner's would let a release ship with a failed test.
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+    - main
+    paths:
+    - ".github/workflows/e2e.yaml"
+    - ".github/workflows/_internal-e2e-test-command.yaml"
+  pull_request:
+    branches:
+    - main
+    paths:
+    - ".github/workflows/e2e.yaml"
+    - ".github/workflows/_internal-e2e-test-command.yaml"
+
+jobs:
+  test-command-exit-status:
+    name: "test_command exit status"
+    if: "!startsWith(github.head_ref, 'release-please')"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+
+    # The line itself rather than a copy of it, so a change to the step is
+    # what gets tested. An empty result fails: a renamed step would otherwise
+    # leave every case below running nothing.
+    - name: Read the run line from e2e.yaml
+      id: step
+      shell: bash
+      run: |
+        RUN="$(yq '.jobs.e2e.steps[] | select(.name == "Run the tests") | .run' .github/workflows/e2e.yaml)"
+        if [ -z "${RUN}" ] || [ "${RUN}" = "null" ]; then
+          echo "::error::no \"Run the tests\" step with a run line in e2e.yaml"
+          exit 1
+        fi
+        echo "${RUN}"
+        {
+          echo "run<<EOF"
+          echo "${RUN}"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+
+    # Each case runs the line as the step does, in bash -e with no pipefail,
+    # the shell a run: without `shell: bash` gets.
+    - name: Check each command's exit status
+      shell: bash
+      env:
+        RUN: ${{ steps.step.outputs.run }}
+      run: |
+        FAILED=0
+        check() {
+          local EXPECTED="$1" COMMAND="$2" STATUS=0
+          TEST_COMMAND="${COMMAND}" bash -e -c "${RUN}" || STATUS=$?
+          if { [ "${EXPECTED}" = pass ] && [ "${STATUS}" -ne 0 ]; } ||
+             { [ "${EXPECTED}" = fail ] && [ "${STATUS}" -eq 0 ]; }; then
+            echo "::error::'${COMMAND}' exited ${STATUS}; the step should ${EXPECTED}"
+            FAILED=1
+          else
+            echo "ok: '${COMMAND}' exited ${STATUS} (${EXPECTED})"
+          fi
+        }
+
+        check fail 'false'
+        check fail 'false | tee reporter.log'
+        check fail 'echo "1 failed"; exit 1'
+        check pass 'true'
+        check pass 'true | tee reporter.log'
+
+        exit "${FAILED}"

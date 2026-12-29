@@ -431,6 +431,12 @@ jobs:
 
     # Through the environment rather than interpolated into the script, so the
     # quoting is bash's problem and not the expression engine's.
+    #
+    # pipefail on the inner shell, the one that runs the command: the step's
+    # own shell options do not reach it. Without it, a caller's
+    # `npx playwright test | tee reporter.log` reports tee's exit status, and
+    # the step passes with a failed test. _internal-e2e-test-command.yaml runs
+    # this line against a failing pipeline.
     - name: Run the tests
       working-directory: ${{ steps.suite.outputs.path }}
       env:
@@ -442,7 +448,7 @@ jobs:
         MAGENTO_ADMIN_USER: ${{ env.ADMIN_USER }}
         MAGENTO_ADMIN_PASSWORD: ${{ env.ADMIN_PASSWORD }}
         MAGENTO_ADMIN_FRONTNAME: ${{ inputs.backend_frontname }}
-      run: bash -c "$TEST_COMMAND"
+      run: bash -eo pipefail -c "$TEST_COMMAND"
 
     # A test that fails and then passes on its retry leaves the job green, so
     # the failure() step below never runs and whatever Magento threw is lost
