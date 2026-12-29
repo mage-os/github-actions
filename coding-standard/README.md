@@ -39,6 +39,9 @@ jobs:
     - uses: mage-os/github-actions/coding-standard@main
       with:
         path: app/code # Optional, defaults to .
+        files: | # Optional, relative to path. Will check everything if omitted.
+          Vendor/Module/registration.php
+          Vendor/Module/Model/Example.php
         version: 25 # Optional, will use the latest if omitted.
         severity: 8 # Optional, will use phpcs default of 5 if not specified.
         warning_severity: 4 # Optional, will use severity value if not specified.
