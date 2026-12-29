@@ -38,7 +38,7 @@ runs:
         tools: composer:v${{ inputs.composer_version }}
         coverage: none
 
-    - uses: graycoreio/github-actions-magento2/cache-magento@v10.0.0
+    - uses: graycoreio/github-actions-magento2/cache-magento@98d5e6a16f0b63de93818c4504c25e35c8d57edd # v10.0.0
       with:
         mode: 'store'
 

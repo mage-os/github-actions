@@ -82,7 +82,7 @@ jobs:
         COMPOSER_AUTH: ${{ secrets.composer_auth }}
       name: Create Magento ${{ matrix.magento }} Project 
 
-    - uses: graycoreio/github-actions-magento2/get-magento-version@v10.0.0
+    - uses: graycoreio/github-actions-magento2/get-magento-version@98d5e6a16f0b63de93818c4504c25e35c8d57edd # v10.0.0
       id: magento-version
       with:
         working-directory:  ${{ inputs.magento_directory }}

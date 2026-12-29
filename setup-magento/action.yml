@@ -96,7 +96,7 @@ runs:
       name: Ensure app/etc exists for magento composer plugin
       if: inputs.mode == 'extension'
 
-    - uses: graycoreio/github-actions-magento2/fix-magento-install@v10.0.0
+    - uses: graycoreio/github-actions-magento2/fix-magento-install@98d5e6a16f0b63de93818c4504c25e35c8d57edd # v10.0.0
       name: Fix Magento Out of Box Install Issues
       with:
         magento_directory: ${{ steps.setup-magento-compute-directory.outputs.MAGENTO_DIRECTORY }}
