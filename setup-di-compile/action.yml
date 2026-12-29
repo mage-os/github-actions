@@ -1,6 +1,6 @@
 name: "Magento compilation (setup:di:compile)"
 author: "MageOS"
-description: "A GitHub Action that runs bin/magento setup:di:compile."
+description: "A GitHub Action that runs bin/magento setup:di:compile. Delegates to graycoreio/github-actions-magento2/setup-di-compile."
 
 inputs:
   path:
@@ -11,15 +11,12 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Enable all modules
-      working-directory: ${{ inputs.path }}
+    - name: Delegate to graycoreio/github-actions-magento2/setup-di-compile
       shell: bash
-      run: php bin/magento module:enable --all
-
-    - name: Compile
-      working-directory: ${{ inputs.path }}
-      shell: bash
-      run: php bin/magento setup:di:compile
+      run: echo "::notice title=mage-os/github-actions/setup-di-compile::This action now delegates to graycoreio/github-actions-magento2/setup-di-compile. You can use that action directly."
+    - uses: graycoreio/github-actions-magento2/setup-di-compile@98d5e6a16f0b63de93818c4504c25e35c8d57edd # v10.0.0
+      with:
+        path: ${{ inputs.path }}
 
 branding:
   icon: "tool"

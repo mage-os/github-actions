@@ -1,5 +1,8 @@
 # Setup DI Compile
 
+> [!NOTE]
+> This action is a thin wrapper around [`graycoreio/github-actions-magento2/setup-di-compile`](https://github.com/graycoreio/github-actions-magento2/tree/main/setup-di-compile), pinned to a release. New workflows can use that action directly; see its README for the full list of inputs and outputs.
+
 A GitHub Action that enables all Magento modules and runs `bin/magento setup:di:compile`.
 
 The caller is responsible for repository checkout, PHP and Composer setup, and `composer install`. This action only performs module enablement and DI compilation.
@@ -63,7 +66,7 @@ Existing workflows that delegate environment preparation to this action will fai
 
 Version `v2.0.0` uses the previous implementation, which handles repository checkout, PHP and Composer setup, and dependency installation internally.
 
-The usage example below requires a release containing the new lean implementation.
+The usage example above requires a release containing the new lean implementation.
 
 Replace `<release-version>` with a published release that supports the `path` input and the new action contract.
 
