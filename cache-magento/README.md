@@ -1,5 +1,8 @@
 # Cache Magento Action
 
+> [!NOTE]
+> This action is a thin wrapper around [`graycoreio/github-actions-magento2/cache-magento`](https://github.com/graycoreio/github-actions-magento2/tree/main/cache-magento), pinned to a release. New workflows can use that action directly; see its README for the full list of inputs and outputs.
+
 A Github Action that creates a composer cache for a Magento extension or store.
 
 ## Inputs

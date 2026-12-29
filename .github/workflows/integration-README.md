@@ -1,5 +1,8 @@
 # Integration Tests for a Magento Package
 
+> [!NOTE]
+> This workflow is maintained here and runs on composite actions from [`graycoreio/github-actions-magento2`](https://github.com/graycoreio/github-actions-magento2), pinned to a release. Graycore removed its own `integration.yaml` in v10.0.0; to test an extension, use its [`check-extension`](https://github.com/graycoreio/github-actions-magento2/blob/main/docs/workflows/check-extension.md) workflow instead. The `advisoryIgnoreIds` matrix key is no longer read: Graycore's `fix-magento-install` applies the advisory exemptions for each Magento and Mage-OS version.
+
 A Github Workflow that runs the Integration Tests of a Magento Package
 
 ## Inputs
