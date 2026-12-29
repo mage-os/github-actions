@@ -108,7 +108,7 @@ jobs:
         mode: store
         working-directory: ${{ env.magento_folder }}
     
-    - uses: mage-os/github-actions/cache-magento@main
+    - uses: graycoreio/github-actions-magento2/cache-magento@v10.0.0
       with:
         composer_cache_key:  '${{ matrix.magento }}'
 
@@ -145,7 +145,7 @@ jobs:
         mode: extension
         magento_version: magento/project-community-edition:2.4.7-p4
 
-    - uses: mage-os/github-actions/cache-magento@main
+    - uses: graycoreio/github-actions-magento2/cache-magento@v10.0.0
       with:
         mode: 'extension'
         composer_cache_key: 'magento/project-community-edition:2.4.7-p4'

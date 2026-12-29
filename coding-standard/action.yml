@@ -71,7 +71,7 @@ runs:
         fi
 
     - name: Get Composer Version
-      uses: mage-os/github-actions/get-composer-version@main
+      uses: graycoreio/github-actions-magento2/get-composer-version@v10.0.0
       id: get-composer-version
       if: steps.check-installed.outputs.installed != 'true'
 
