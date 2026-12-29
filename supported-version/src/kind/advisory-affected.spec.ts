@@ -3,7 +3,7 @@ import { getUsableVersions } from "./get-usable";
 
 const FLYSYSTEM_2 = 'PKSA-w9tt-7782-78jx';
 const JWT_FRAMEWORK_3 = 'PKSA-nw7t-jkd4-nbqj PKSA-v91r-5yvq-6fb3';
-const PREDIS_2 = 'PKSA-b567-hr8h-6y87 PKSA-f9j7-4qg7-xnh7';
+const PREDIS_2 = 'PKSA-b567-hr8h-6y87 PKSA-f9j7-4qg7-xnh7 PKSA-hqv4-17sz-1xjt PKSA-9dc3-9gw5-3ypy PKSA-b9nx-czcm-7mvn';
 
 describe('advisoryIgnoreIdsFor', () => {
     it('returns the flysystem and jwt-framework advisories for the 2.4.7-based mage-os releases', () => {
