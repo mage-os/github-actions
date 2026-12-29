@@ -18,9 +18,15 @@ const FLYSYSTEM_2 = ['PKSA-w9tt-7782-78jx'];
 // these releases still resolve to, so they stay blocked.
 const JWT_FRAMEWORK_3 = ['PKSA-nw7t-jkd4-nbqj', 'PKSA-v91r-5yvq-6fb3'];
 
-// predis/predis ^2.0: every 2.x release is affected (<=3.6.0 and <=3.7.0). The first unaffected
-// release is 3.8.0, outside the constraint these releases pinned.
-const PREDIS_2 = ['PKSA-b567-hr8h-6y87', 'PKSA-f9j7-4qg7-xnh7'];
+// predis/predis ^2.0: every 2.x release is affected. The first release clear of all five
+// advisories is 3.9.0, outside the constraint these releases pinned.
+const PREDIS_2 = [
+    'PKSA-b567-hr8h-6y87',
+    'PKSA-f9j7-4qg7-xnh7',
+    'PKSA-hqv4-17sz-1xjt',
+    'PKSA-9dc3-9gw5-3ypy',
+    'PKSA-b9nx-czcm-7mvn',
+];
 
 // openai-php/client ^0.10.3: affected up to 0.21.0. module-automatic-translation 1.9.1, which
 // these releases pin exactly, cannot move past 0.10.x.
