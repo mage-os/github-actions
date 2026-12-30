@@ -84,7 +84,7 @@ jobs:
         COMPOSER_AUTH: ${{ secrets.composer_auth }}
       name: Create Magento ${{ matrix.magento }} Project 
 
-    - uses: graycoreio/github-actions-magento2/get-magento-version@98d5e6a16f0b63de93818c4504c25e35c8d57edd # v10.0.0
+    - uses: graycoreio/github-actions-magento2/get-magento-version@4259e867a0ff9ebd6cb8bd9000c72ef8eb73c4c2 # v10.0.1
       id: magento-version
       with:
         working-directory:  ${{ inputs.magento_directory }}
@@ -109,7 +109,7 @@ jobs:
       shell: bash
       if: ${{ inputs.use_local_source == true }}
 
-    - uses: graycoreio/github-actions-magento2/fix-magento-install@98d5e6a16f0b63de93818c4504c25e35c8d57edd # v10.0.0
+    - uses: graycoreio/github-actions-magento2/fix-magento-install@4259e867a0ff9ebd6cb8bd9000c72ef8eb73c4c2 # v10.0.1
       with:
         magento_directory: ${{ inputs.magento_directory }}
 
@@ -126,7 +126,6 @@ jobs:
       env:
         COMPOSER_CACHE_DIR: ${{ steps.composer-cache.outputs.dir }}
         COMPOSER_AUTH: ${{ secrets.composer_auth }}
-        COMPOSER_MIRROR_PATH_REPOS: 1
 
     - name: Replace Configuration Settings for env
       working-directory:  ${{ inputs.magento_directory }}/dev/tests/integration
