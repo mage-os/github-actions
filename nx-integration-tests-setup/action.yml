@@ -26,7 +26,7 @@ runs:
         echo "::warning title=Moved to mage-os/infrastructure::mage-os/github-actions/nx-integration-tests-setup has moved to mage-os/infrastructure/actions/nx-integration-tests-setup. Update your uses: ref; this copy will be removed in a future major release."
 
     - name: Checkout PR commit
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         repository: ${{ inputs.repository }}
         ref: ${{ inputs.ref }}
@@ -69,7 +69,7 @@ runs:
         
     # should be able to cache this in future also
     - name: Checkout Nx Repo
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         repository: adamzero1/nx-for-php
         ref: docker-wrapper-2
