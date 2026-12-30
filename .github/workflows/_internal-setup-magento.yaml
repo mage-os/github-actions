@@ -61,7 +61,7 @@ jobs:
         php-version: ${{ matrix.php }}
         tools: composer:v${{ matrix.composer }}
 
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       id: setup-magento-store-cache
       with:
         key: setup-magento-ci | ${{ runner.os }} | ${{ matrix.magento }}
