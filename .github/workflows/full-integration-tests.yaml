@@ -37,7 +37,7 @@ jobs:
       testsuite_dirs: ${{ steps.set-matrix-testsuite.outputs.testsuite_dirs }}
     steps:
       - name: Checkout commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.event.inputs.repository }}
           ref: ${{ github.event.inputs.head }}
@@ -186,7 +186,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.event.inputs.repository }}
           ref: ${{ github.event.inputs.head }}
@@ -289,7 +289,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.event.inputs.repository }}
           ref: ${{ github.event.inputs.head }}
