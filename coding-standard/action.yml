@@ -8,6 +8,11 @@ inputs:
     default: '.'
     description: "The directory containing the code to check."
 
+  files:
+    required: false
+    default: ""
+    description: "A newline-separated list of files to check, relative to `path`. If empty, checks everything."
+
   version:
     required: false
     description: "The version of the coding standard to use. If not provided, will use the latest version."
@@ -146,22 +151,12 @@ runs:
       working-directory: ${{ inputs.path }}
       env:
         PHPCS: ${{ steps.coding-standard-directory.outputs.path }}/vendor/bin/phpcs
+        ACTION_PATH: ${{ github.action_path }}
+        FILES: ${{ inputs.files }}
         SEVERITY: ${{ inputs.severity }}
         WARNING_SEVERITY: ${{ inputs.warning_severity }}
         ERROR_SEVERITY: ${{ inputs.error_severity }}
-      run: |
-        FLAGS=()
-        [ -n "${SEVERITY}" ] && FLAGS+=(--severity="${SEVERITY}") || true
-        [ -n "${WARNING_SEVERITY}" ] && FLAGS+=(--warning-severity="${WARNING_SEVERITY}") || true
-        [ -n "${ERROR_SEVERITY}" ] && FLAGS+=(--error-severity="${ERROR_SEVERITY}") || true
-
-        if [ -f .phpcs.xml ] || [ -f phpcs.xml ] || [ -f .phpcs.xml.dist ] || [ -f phpcs.xml.dist ]; then
-          "${PHPCS}" "${FLAGS[@]}" .
-        else
-          # Quoted: unquoted, bash expands the pattern against the working
-          # directory whenever a vendor directory is present.
-          "${PHPCS}" --standard=Magento2 --ignore='*vendor/*' "${FLAGS[@]}" .
-        fi
+      run: bash "${ACTION_PATH}/coding-standard.sh"
 
 branding:
   icon: "code"
