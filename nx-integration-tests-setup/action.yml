@@ -40,7 +40,7 @@ runs:
       run: git fetch origin ${{ inputs.pr_base }}
 
     - name: Cache Composer dependencies
-      uses: actions/cache@v3
+      uses: actions/cache@v6
       with:
         path: /tmp/composer-cache
         key: ${{ runner.os }}-${{ hashFiles('**/composer.lock') }}
@@ -169,7 +169,7 @@ runs:
         rm "${TMPFILE}"
 
     - name: Project Cache
-      uses: actions/cache/save@v3
+      uses: actions/cache/save@v6
       with:
         path: main
         key: ${{ runner.os }}-project-${{ inputs.ref }}
