@@ -69,7 +69,7 @@ runs:
         ref: ${{ inputs.head_ref }}
         repository: ${{ inputs.head_repo }}
 
-    - uses: dorny/paths-filter@v2
+    - uses: dorny/paths-filter@v4
       name: Filter changed files
       id: filter
       with:
