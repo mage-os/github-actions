@@ -22,7 +22,7 @@ runs:
     - name: Delegate to graycoreio/github-actions-magento2/cache-magento
       shell: bash
       run: echo "::notice title=mage-os/github-actions/cache-magento::This action now delegates to graycoreio/github-actions-magento2/cache-magento. You can use that action directly."
-    - uses: graycoreio/github-actions-magento2/cache-magento@98d5e6a16f0b63de93818c4504c25e35c8d57edd # v10.0.0
+    - uses: graycoreio/github-actions-magento2/cache-magento@4259e867a0ff9ebd6cb8bd9000c72ef8eb73c4c2 # v10.0.1
       id: graycore
       with:
         composer_cache_key: ${{ inputs.composer_cache_key }}
