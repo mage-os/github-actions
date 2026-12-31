@@ -1,0 +1,5 @@
+##teamcity[testCount count='3' flowId='303']
+##teamcity[testSuiteStarted name='Magento Integration Tests Real Suite' flowId='303']
+##teamcity[testSuiteStarted name='Magento\Demo\Model\ImportTest' locationHint='php_qn:///var/www/html/dev/tests/integration/testsuite/Magento/Demo/Model/ImportTest.php::\Magento\Demo\Model\ImportTest' flowId='303']
+##teamcity[testStarted name='testImport' locationHint='php_qn:///var/www/html/dev/tests/integration/testsuite/Magento/Demo/Model/ImportTest.php::\Magento\Demo\Model\ImportTest::testImport' flowId='303']
+##teamcity[testFinished name='testImport' duration='40' flowId='303']

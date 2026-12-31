@@ -1,0 +1,7 @@
+##teamcity[testCount count='2' flowId='101']
+##teamcity[testSuiteStarted name='Magento\Demo\Model\WidgetTest' locationHint='php_qn:///var/www/html/dev/tests/integration/testsuite/Magento/Demo/Model/WidgetTest.php::\Magento\Demo\Model\WidgetTest' flowId='101']
+##teamcity[testStarted name='testSave' locationHint='php_qn:///var/www/html/dev/tests/integration/testsuite/Magento/Demo/Model/WidgetTest.php::\Magento\Demo\Model\WidgetTest::testSave' flowId='101']
+##teamcity[testFinished name='testSave' duration='12' flowId='101']
+##teamcity[testStarted name='testLoad' locationHint='php_qn:///var/www/html/dev/tests/integration/testsuite/Magento/Demo/Model/WidgetTest.php::\Magento\Demo\Model\WidgetTest::testLoad' flowId='101']
+##teamcity[testFinished name='testLoad' duration='8' flowId='101']
+##teamcity[testSuiteFinished name='Magento\Demo\Model\WidgetTest' flowId='101']

@@ -1,0 +1,4 @@
+##teamcity[testCount count='2' flowId='404']
+##teamcity[testSuiteStarted name='Magento\Demo\Model\EnvironmentTest' locationHint='php_qn:///var/www/html/dev/tests/integration/testsuite/Magento/Demo/Model/EnvironmentTest.php::\Magento\Demo\Model\EnvironmentTest' flowId='404']
+##teamcity[testIgnored name='Magento\Demo\Model\EnvironmentTest' message='Environment unavailable' duration='0' flowId='404']
+##teamcity[testSuiteFinished name='Magento\Demo\Model\EnvironmentTest' message='Environment unavailable' duration='0' flowId='404']
